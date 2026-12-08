@@ -208,7 +208,7 @@ async def bind_account_proxy(account_id: str, body: ProxyBindRequest,
             entry = await svc.proxies.bind(account_id, body.proxy_id)
             account.proxy_id = entry.id
         else:
-            await svc.proxies.unbind(account_id)
+            await svc.proxies.unbind(account_id, exclude_auto=True)
             account.proxy_id = None
         if previous != account.proxy_id:
             account.session_proxy_route = None

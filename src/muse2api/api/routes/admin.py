@@ -166,7 +166,8 @@ async def status(svc: Annotated[Services, Depends(get_services)]) -> dict[str, A
 
 @router.get("/accounts")
 async def list_accounts(svc: Annotated[Services, Depends(get_services)]) -> dict[str, Any]:
-    return {"data": [a.public() for a in svc.pool.all()]}
+    bindings = svc.proxies.public_bindings()
+    return {"data": [{**a.public(), "proxy_id": bindings.get(a.id)} for a in svc.pool.all()]}
 
 
 @router.post("/accounts")
@@ -359,8 +360,10 @@ async def key_usage(svc: Annotated[Services, Depends(get_services)]) -> dict[str
 
 
 @router.post("/keys")
-async def create_key(body: KeyCreate, svc: Annotated[Services, Depends(get_services)]) -> dict[str, Any]:
+async def create_key(body: KeyCreate, svc: Annotated[Services, Depends(get_services)],
+                     response: Response) -> dict[str, Any]:
     key, plaintext = await svc.keys.create(body.name.strip(), body.note)
+    response.headers["Cache-Control"] = "no-store"
     # The only time the plaintext key is ever returned.
     return {"key": key.public(), "api_key": plaintext}
 

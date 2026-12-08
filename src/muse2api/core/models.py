@@ -57,18 +57,18 @@ DEFAULT_BY_KIND: dict[ModelKind, str] = {
 }
 
 
-def resolve_model(name: str | None, kind: ModelKind) -> ModelSpec:
+def resolve_model(name: str | None, kind: ModelKind, *, default: str | None = None) -> ModelSpec:
     """Resolve a client-supplied model name to a ``ModelSpec`` of the expected kind.
 
     Unknown names fall back to the default model of that kind; a known model of the
     wrong kind is rejected so that e.g. ``muse-video`` is never silently used for chat.
     """
     if not name:
-        return MODELS[DEFAULT_BY_KIND[kind]]
+        return MODELS[default or DEFAULT_BY_KIND[kind]]
     key = ALIASES.get(name, name)
     spec = MODELS.get(key)
     if spec is None:
-        return MODELS[DEFAULT_BY_KIND[kind]]
+        return MODELS[default or DEFAULT_BY_KIND[kind]]
     if spec.kind != kind:
         message = f"model '{name}' is a {spec.kind} model, expected {kind}"
         raise InvalidRequest(message)

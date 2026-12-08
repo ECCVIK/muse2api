@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..accounts.credentials import JsonCredentialStore
+from ..accounts.model import AccountStatus
 from ..accounts.pool import AccountPool
 from ..accounts.proxies import JsonProxyStore, ProxyPool
 from ..accounts.store import JsonAccountStore
@@ -16,6 +17,7 @@ from ..drivers.base import MuseDriver
 from ..drivers.registry import create_driver
 from .gateway import Gateway
 from .login import LoginService
+from .model_preferences import ModelPreferenceStore
 from .request_log import RequestLog, current_record
 from .tasks import Task, TaskManager
 
@@ -34,6 +36,22 @@ class Services:
     proxies: ProxyPool
     credentials: JsonCredentialStore
     logins: LoginService
+    models: ModelPreferenceStore
+
+    def pending_proxy_accounts(self) -> list[str]:
+        accounts = sorted(self.pool.all(), key=lambda acc: (acc.created_at, acc.id))
+        return [acc.id for acc in accounts if acc.enabled and not acc.cookies
+                and acc.status == AccountStatus.PENDING and self.proxies.auto_pair_eligible(acc.id)]
+
+    async def pair_pending_proxies(self) -> dict[str, str]:
+        pairs = await self.proxies.pair_verified(self.pending_proxy_accounts())
+        if pairs:
+            for account_id, proxy_id in pairs.items():
+                account = self.pool.get(account_id)
+                if account is not None and self.proxies.bound_proxy_id(account_id) == proxy_id:
+                    account.proxy_id = proxy_id
+            await self.pool.persist()
+        return pairs
 
     @classmethod
     def build(cls, settings: Settings, driver: MuseDriver | None = None) -> Services:
@@ -87,4 +105,5 @@ class Services:
             proxies=proxies,
             credentials=credentials,
             logins=logins,
+            models=ModelPreferenceStore(settings.data_dir / "model-preferences.json"),
         )

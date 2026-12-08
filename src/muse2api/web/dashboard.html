@@ -144,7 +144,7 @@ h2 .link { margin-left: auto; text-transform: none; letter-spacing: 0; font-weig
 .btn:disabled { opacity: .5; cursor: default; }
 a.link, button.link { color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: none; font-size: 12.5px; }
 a.link:hover, button.link:hover { text-decoration: underline; }
-input[type=text], input[type=password], select, textarea { background: var(--panel); border: 1px solid var(--border-strong); border-radius: 7px; padding: 6px 9px; min-width: 0; }
+input[type=text], input[type=password], input[type=number], select, textarea { background: var(--panel); border: 1px solid var(--border-strong); border-radius: 7px; padding: 6px 9px; min-width: 0; }
 input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible, tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
 label.chk { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); cursor: pointer; font-size: 13px; }
 .seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 7px; overflow: hidden; background: var(--panel); }
@@ -243,6 +243,14 @@ tr.builtin td:first-child b { font-family: var(--mono); font-size: 12.5px; }
 .detail-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
 .detail-head h2 { margin: 0; color: var(--text); font-size: 17px; letter-spacing: 0; }
 .detail-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.settings-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+.settings-tabs a { text-decoration: none; color: var(--text); }
+.settings-tabs a[aria-current] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.settings-form { display: grid; gap: 12px; max-width: 770px; }
+.settings-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr)); gap: 12px; }
+.settings-form p { margin: 0; color: var(--muted); }
+.settings-form .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.settings-form h2 { margin: 0 0 4px; }
 .acc { display: flex; flex-direction: column; position: relative; overflow: hidden; }
 .acc::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--rail, var(--border)); }
 .acc.s-active { --rail: var(--ok); } .acc.s-cooling { --rail: var(--info); } .acc.s-invalid { --rail: var(--err); } .acc.s-disabled { --rail: var(--border-strong); }
@@ -379,6 +387,7 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
   <symbol id="i-logout" viewBox="0 0 24 24"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10"/></symbol>
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
   <symbol id="i-collapse" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="var(--side-bg)"/><circle cx="15" cy="12" r="2" fill="var(--side-bg)"/><circle cx="10" cy="18" r="2" fill="var(--side-bg)"/></symbol>
   <symbol id="i-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v16a8 8 0 0 0 0-16Z" fill="currentColor"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></symbol>
@@ -420,6 +429,8 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
       <a href="#proxies" data-page="proxies" aria-label="代理池" title="代理池"><svg class="i" aria-hidden="true"><use href="#i-proxies"/></svg><span class="nav-text">代理池</span><span class="count" id="nav-proxies"></span></a>
       <a href="#logins" data-page="logins" aria-label="登录任务" title="登录任务"><svg class="i" aria-hidden="true"><use href="#i-logins"/></svg><span class="nav-text">登录任务</span><span class="count" id="nav-logins"></span></a>
       <a href="#keys" data-page="keys" aria-label="API 密钥" title="API 密钥"><svg class="i" aria-hidden="true"><use href="#i-keys"/></svg><span class="nav-text">API 密钥</span><span class="count" id="nav-keys"></span></a>
+      <div class="navlabel">系统</div>
+      <a href="#settings?s=network" data-page="settings" aria-label="系统设置" title="系统设置"><svg class="i" aria-hidden="true"><use href="#i-settings"/></svg><span class="nav-text">系统设置</span></a>
     </nav>
     <div class="side-foot">
       <div class="themes" role="group" aria-label="显示主题">
@@ -520,6 +531,7 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
           <div class="tools">
             <button class="btn" id="px-refresh" type="button"><svg class="i"><use href="#i-refresh"/></svg>刷新</button>
             <button class="btn" id="px-check-all" type="button">全部检测</button>
+            <a class="btn" href="#settings?s=network">探活与配对</a>
             <button class="btn" id="px-import" type="button">批量导入</button>
             <button class="btn primary" id="px-new" type="button"><svg class="i"><use href="#i-plus"/></svg>新增代理</button>
           </div>
@@ -592,7 +604,7 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
       <section class="page" id="page-keys" hidden>
         <div class="page-head">
           <div class="grow"><h1>API 密钥</h1><div class="sub">用于访问 <span class="mono">/v1/*</span> 的客户端密钥。服务器只保存哈希，完整密钥仅在创建时显示一次。</div></div>
-          <div class="tools"><button class="btn primary big" id="key-new" type="button"><svg class="i"><use href="#i-plus"/></svg>创建 API 密钥</button></div>
+          <div class="tools"><a class="btn" href="#settings?s=client">接入配置</a><button class="btn primary big" id="key-new" type="button"><svg class="i"><use href="#i-plus"/></svg>创建 API 密钥</button></div>
         </div>
         <div class="tiles" id="key-tiles" style="margin-bottom: 12px;"></div>
         <div class="panel">
@@ -606,6 +618,17 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
           </div>
         </div>
         <p class="muted" style="font-size: 12px; margin: 8px 2px 0;">统计取自保留期内的请求日志，不含任务轮询。点击一行可查看该密钥的请求。</p>
+      </section>
+
+      <section class="page" id="page-settings" hidden>
+        <div class="page-head"><div class="grow"><h1>系统设置</h1></div></div>
+        <nav class="settings-tabs" aria-label="设置分区">
+          <a class="btn" href="#settings?s=network" data-setting="network">代理与探活</a>
+          <a class="btn" href="#settings?s=session" data-setting="session">会话与浏览器</a>
+          <a class="btn" href="#settings?s=client" data-setting="client">客户端接入</a>
+          <a class="btn" href="#settings?s=models" data-setting="models">模型与格式</a>
+        </nav>
+        <div id="settings-content" aria-live="polite"></div>
       </section>
 
       <!-- requests -->
@@ -675,7 +698,7 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
   const PAGES = {overview: "运行总览", accounts: "账号池", proxies: "代理池", logins: "登录任务",
-                 keys: "API 密钥", requests: "请求日志"};
+                 keys: "API 密钥", requests: "请求日志", settings: "系统设置"};
   const state = {
     page: "overview", window: "24h", offset: 0, limit: 50,
     accounts: [], keys: [], builtin: [], capabilities: {}, timer: null, modalOpen: false,
@@ -685,6 +708,7 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
     accountDetail: "",
     loginAccount: "",
     filteredLogins: null,
+    settingSection: "network",
   };
 
   // ---- helpers ----
@@ -2050,29 +2074,38 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
     });
   }
 
-  $("#key-new").addEventListener("click", () => guarded(async () => {
+  async function createClientKey() {
     const form = await keyForm("创建 API 密钥", {}, "创建");
     if (!form) return;
     const res = await api("/admin/keys", {method: "POST", body: form});
-    await loadKeys();
-    await modal({
-      title: `已创建密钥“${res.key.name}”`,
-      body: `<div class="warnbox"><b>请立即复制密钥。</b>服务器只保存哈希，关闭后无法再次查看完整密钥。</div>
-        <div class="secret"><input type="text" id="new-key" readonly value="${esc(res.api_key)}" aria-label="新 API 密钥" spellcheck="false">
-        <button class="btn primary" type="button" id="copy-key">${icon("copy")}复制</button></div>
-        <div class="usage-hint">Authorization: Bearer ${esc(res.api_key.slice(0, 12))}…</div>`,
-      actions: [{label: "我已保存密钥", value: null, primary: true, cls: ""}],
-    });
-  }));
+    try {
+      await modal({
+        title: `已创建密钥“${res.key.name}”`,
+        body: `<div class="warnbox">完整密钥仅在此处显示，请立即复制。</div>
+          <div class="secret"><input type="text" id="new-key" readonly value="${esc(res.api_key)}" aria-label="新 API 密钥" autocomplete="off" spellcheck="false">
+          <button class="btn primary" type="button" id="copy-key">${icon("copy")}复制</button></div>`,
+        actions: [{label: "我已保存密钥", value: null, primary: true, cls: "primary"}],
+      });
+    } finally {
+      $("#modal-body").replaceChildren();
+    }
+    if (state.page === "keys") await loadKeys();
+  }
+  $("#key-new").addEventListener("click", () => guarded(createClientKey));
+
+  async function copyInput(input) {
+    try { await navigator.clipboard.writeText(input.value); return true; }
+    catch {
+      input.select();
+      try { return document.execCommand("copy"); } catch { return false; }
+    }
+  }
   // The copy button lives inside the modal body, which is re-rendered per modal.
   $("#modal-body").addEventListener("click", async (e) => {
     const btn = e.target.closest("#copy-key");
     if (!btn) return;
     const input = $("#new-key");
-    input.select();
-    let ok = false;
-    try { await navigator.clipboard.writeText(input.value); ok = true; }
-    catch { try { ok = document.execCommand("copy"); } catch {} }
+    const ok = await copyInput(input);
     btn.innerHTML = ok ? `${icon("copy")}已复制` : "请手动复制";
   });
 
@@ -2115,6 +2148,160 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
           break;
       }
       await loadKeys();
+    });
+  });
+
+  // ---- settings ----
+  const settingsSections = ["network", "session", "client", "models"];
+  const settingsKinds = {chat: "对话模型", image: "图像模型", video: "视频模型"};
+
+  function networkSettings(proxy) {
+    const {policy, enabled, last_sweep: sweep} = proxy;
+    const disabled = enabled ? "" : "disabled";
+    return `<form class="panel pad settings-form" id="network-settings">
+      <h2>代理池策略</h2>
+      ${!enabled ? '<p class="warnbox">代理池已在部署配置中停用。</p>' : ""}
+      <div class="settings-fields">
+        <label class="f">探活间隔（秒）<input name="health_interval" type="number" min="0" max="86400" step="any" value="${esc(policy.health_interval)}" required ${disabled}></label>
+        <label class="f">配对策略<select name="strategy" ${disabled}>
+          <option value="priority">优先级</option><option value="round_robin">轮询</option><option value="random">随机</option>
+        </select></label>
+      </div>
+      <label class="chk"><input name="auto_pair" type="checkbox" ${policy.auto_pair ? "checked" : ""} ${disabled}> 探活后自动配对</label>
+      <p>间隔为 0 时暂停自动探活。配对仅处理无会话、未绑定的待授权账号，使用出口已验证的独占代理。已绑定账号保留原代理。</p>
+      <dl class="kv">
+        <dt>等待配对</dt><dd>${fmtNum(proxy.pending)}</dd>
+        <dt>严格绑定</dt><dd>${proxy.strict ? "开启" : "关闭"}</dd>
+        <dt>最近全量探活</dt><dd>${sweep ? `${esc(fullTime(sweep.finished_at))} · ${fmtNum(sweep.healthy)} / ${fmtNum(sweep.checked)} 可用` : "尚未探活"}</dd>
+      </dl>
+      <div class="actions">
+        <button class="btn primary" type="submit" ${disabled}>保存策略</button>
+        <button class="btn" type="button" data-settings-action="probe" ${disabled}>立即探活</button>
+        <button class="btn" type="button" data-settings-action="pair" ${disabled}>立即配对</button>
+        <button class="btn ghost" type="button" data-settings-action="refresh">刷新状态</button>
+      </div>
+    </form>`;
+  }
+
+  function sessionSettings(session) {
+    const rows = [
+      ["驱动", session.driver], ["浏览器后端", session.browser_backend],
+      ["会话保活", !session.keepalive_supported ? "驱动不支持" :
+        session.keepalive_enabled ? `每 ${fmtNum(session.keepalive_interval)} 秒` : "关闭"],
+      ["授权并发", fmtNum(session.login_concurrency)],
+      ["授权超时", `${fmtNum(session.login_timeout)} 秒`],
+    ];
+    return `<div class="panel pad settings-form">
+      <h2>当前部署配置</h2>
+      <dl class="kv">${rows.map(([label, value]) => `<dt>${esc(label)}</dt><dd>${esc(value)}</dd>`).join("")}</dl>
+      <p>此处显示当前实例的会话保活与浏览器参数。</p>
+    </div>`;
+  }
+
+  function clientSettings(defaults) {
+    const base = `${location.origin}/v1`;
+    const template = JSON.stringify({base_url: base, api_key: "YOUR_API_KEY", model: defaults.chat}, null, 2);
+    return `<div class="panel pad settings-form">
+      <h2>OpenAI 兼容接入</h2>
+      <label class="f">API Base URL<input id="client-base" readonly value="${esc(base)}"></label>
+      <label class="f">客户端配置模板<textarea id="client-template" rows="5" readonly spellcheck="false">${esc(template)}</textarea></label>
+      <div class="actions">
+        <button class="btn primary" type="button" data-settings-action="create-key">创建客户端密钥</button>
+        <button class="btn" type="button" data-settings-action="copy-template">复制配置模板</button>
+        <a class="btn" href="#keys">管理密钥</a>
+      </div>
+      <p>用创建时显示的密钥替换模板中的占位值。请求头使用 <span class="mono">Authorization: Bearer</span>。</p>
+    </div>`;
+  }
+
+  function modelSettings(models) {
+    const fields = Object.entries(settingsKinds).map(([kind, label]) => `<label class="f">${label}
+      <select name="${kind}">${models.catalog.filter((row) => row.kind === kind).map((row) =>
+        `<option value="${esc(row.id)}"${row.id === models.defaults[kind] ? " selected" : ""}>${esc(row.id)}</option>`).join("")}</select>
+    </label>`).join("");
+    const aliases = Object.entries(models.aliases).map(([name, target]) =>
+      `<tr><td class="mono">${esc(name)}</td><td class="mono">${esc(target)}</td></tr>`).join("");
+    return `<form class="panel pad settings-form" id="model-settings">
+      <h2>默认模型与输出格式</h2>
+      <div class="settings-fields">${fields}
+        <label class="f">同步图片默认格式<select name="image_format">
+          <option value="url">URL</option><option value="b64_json">Base64 JSON</option>
+        </select></label>
+      </div>
+      <p>未指定模型或模型名未知时使用默认模型。显式图片格式优先，异步媒体任务返回 URL。</p>
+      <div class="actions"><button class="btn primary" type="submit">保存模型与格式</button></div>
+      <details><summary>模型别名与支持的 API</summary>
+        <p class="mono">/v1/models · /v1/chat/completions · /v1/responses · /v1/images/generations · /v1/images/edits · /v1/videos</p>
+        <div class="tablewrap"><table><thead><tr><th>别名</th><th>实际模型</th></tr></thead><tbody>${aliases}</tbody></table></div>
+      </details>
+    </form>`;
+  }
+
+  async function loadSettings() {
+    const section = state.settingSection;
+    for (const link of $$("[data-setting]")) {
+      if (link.dataset.setting === section) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    }
+    const content = $("#settings-content");
+    content.textContent = "正在读取设置…";
+    const data = await api("/admin/settings");
+    if (state.page !== "settings" || state.settingSection !== section) return;
+    if (section === "network") {
+      content.innerHTML = networkSettings(data.proxy);
+      $("#network-settings select[name=strategy]").value = data.proxy.policy.strategy;
+    } else if (section === "session") {
+      content.innerHTML = sessionSettings(data.session);
+    } else if (section === "client") {
+      content.innerHTML = clientSettings(data.models.defaults);
+    } else {
+      content.innerHTML = modelSettings(data.models);
+      $("#model-settings select[name=image_format]").value = data.models.defaults.image_format;
+    }
+  }
+
+  $("#settings-content").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const form = event.target;
+    const data = new FormData(form);
+    const isNetwork = form.id === "network-settings";
+    const body = isNetwork ? {
+      health_interval: Number(data.get("health_interval")), strategy: data.get("strategy"),
+      auto_pair: data.has("auto_pair"),
+    } : Object.fromEntries(data);
+    if (isNetwork && body.auto_pair && body.health_interval === 0) {
+      toast("启用自动配对时，请设置非零探活间隔。");
+      return;
+    }
+    const button = form.querySelector("button[type=submit]");
+    button.disabled = true;
+    guarded(async () => {
+      try {
+        await api(`/admin/settings/${isNetwork ? "proxy" : "models"}`, {method: "PUT", body});
+        toast("设置已保存");
+        if (state.page === "settings" && form.isConnected) await loadSettings();
+      } finally { button.disabled = false; }
+    });
+  });
+
+  $("#settings-content").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-settings-action]");
+    if (!button) return;
+    const action = button.dataset.settingsAction;
+    if (action === "create-key") return guarded(createClientKey);
+    if (action === "copy-template") return guarded(async () => {
+      toast(await copyInput($("#client-template")) ? "配置模板已复制" : "请选择模板并手动复制");
+    });
+    if (action === "refresh") return guarded(loadSettings);
+    button.disabled = true;
+    guarded(async () => {
+      try {
+        const response = await api(`/admin/settings/proxy/${action}`, {method: "POST"});
+        state.proxiesAt = 0;
+        toast(action === "pair" ? `已配对 ${fmtNum(response.paired)} 个账号` :
+          `已探活 ${fmtNum(response.checked.checked)} 个代理，${fmtNum(response.checked.healthy)} 个可用`);
+        if (button.isConnected && state.page === "settings") await loadSettings();
+      } finally { button.disabled = false; }
     });
   });
 
@@ -2220,7 +2407,7 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
 
   // ---- routing: #page or #requests?key=..&account=.. ----
   const loaders = {overview: loadOverview, accounts: loadAccountsPage, proxies: loadProxiesPage,
-                   logins: loadLoginsPage, keys: loadKeys, requests: loadRequests};
+                   logins: loadLoginsPage, keys: loadKeys, requests: loadRequests, settings: loadSettings};
   function parseHash() {
     const [page, query] = location.hash.replace(/^#\/?/, "").split("?");
     return {page: Object.hasOwn(loaders, page) ? page : "", params: new URLSearchParams(query || "")};
@@ -2249,6 +2436,10 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
     if (!Object.hasOwn(loaders, page)) page = "overview";
     closeAccountDetail({focus: false, updateUrl: false});
     state.page = page;
+    if (page === "settings") {
+      const section = params.get("s");
+      state.settingSection = settingsSections.includes(section) ? section : "network";
+    }
     if (page === "accounts") {
       $("#acc-search").value = (params.get("q") || "").slice(0, 120);
       $("#acc-state").value = params.get("status") || "";

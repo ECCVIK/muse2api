@@ -16,12 +16,13 @@ import random
 import tempfile
 import time
 import uuid
+from collections.abc import Awaitable, Callable
 from ipaddress import ip_address
 from pathlib import Path
 from typing import Any, Literal
 
 import httpx
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ..errors import ProxyConflict, ProxyNotFound, ProxyPoolExhausted, ProxyUnavailable
 from ..imports.types import build_proxy_url, normalize_protocol
@@ -30,6 +31,7 @@ from .model import Account
 log = logging.getLogger(__name__)
 
 Protocol = Literal["http", "https", "socks5", "socks5h"]
+ProxyStrategy = Literal["priority", "round_robin", "random"]
 
 
 def _now() -> float:
@@ -115,12 +117,22 @@ class ProxyEntry(BaseModel):
         return data
 
 
+class ProxyPolicy(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    health_interval: float = Field(default=300, ge=0, le=86400, allow_inf_nan=False)
+    strategy: ProxyStrategy = "priority"
+    auto_pair: bool = False
+
+
 class ProxyPoolConfig(BaseModel):
     version: int = 1
     proxies: list[ProxyEntry] = Field(default_factory=list)
     bindings: dict[str, str] = Field(
         default_factory=dict, description="account id -> proxy id (exclusive 1:1)",
     )
+    policy: ProxyPolicy | None = None
+    auto_pair_excluded: set[str] = Field(default_factory=set)
 
 
 class JsonProxyStore:
@@ -173,7 +185,7 @@ class ProxyPool:
         ip_echo_url: str = "https://api.ipify.org?format=json",
         connect_timeout: float = 10.0,
         timeout: float = 15.0,
-        strategy: str = "priority",
+        strategy: ProxyStrategy = "priority",
         health_interval: float = 0.0,
         check_concurrency: int = 20,
         strict: bool = False,
@@ -183,22 +195,24 @@ class ProxyPool:
         self._ip_echo_url = ip_echo_url
         self._connect_timeout = connect_timeout
         self._timeout = timeout
-        self._strategy = strategy
-        self._health_interval = health_interval
+        self._default_policy = ProxyPolicy(strategy=strategy, health_interval=health_interval)
         self._check_concurrency = check_concurrency
         self._strict = strict
         self._config = ProxyPoolConfig()
         self._lock = asyncio.Lock()
         self._rr_index = 0
         self._worker: asyncio.Task[None] | None = None
-        self._stopping = asyncio.Event()
+        self._policy_changed = asyncio.Event()
+        self._check_lock = asyncio.Lock()
+        self.last_sweep: dict[str, Any] | None = None
 
     # --- lifecycle -----------------------------------------------------------
     async def load(self) -> None:
         self._config = await self._store.load()
 
     async def save(self) -> None:
-        await self._store.save(self._config)
+        async with self._lock:
+            await self._store.save(self._config)
 
     async def reconcile(self, accounts: list[Any]) -> None:
         """Adopt ``account.proxy_id`` written before the pool file existed.
@@ -217,21 +231,35 @@ class ProxyPool:
                 continue
             if account_id in self._config.bindings:
                 continue
+            if account_id in self._config.auto_pair_excluded:
+                continue
             if proxy_id in self._config.bindings.values():
                 continue
             self._config.bindings[account_id] = proxy_id
             changed = True
+        for account in accounts:
+            account.proxy_id = self._config.bindings.get(account.id)
         if changed:
             await self.save()
 
-    async def start_health_worker(self) -> None:
-        if self._health_interval <= 0 or self._worker is not None:
-            return
-        self._stopping.clear()
-        self._worker = asyncio.create_task(self._health_loop(), name="proxy-health")
+    @property
+    def policy(self) -> ProxyPolicy:
+        return self._config.policy or self._default_policy
+
+    async def configure(self, value: ProxyPolicy) -> None:
+        async with self._lock:
+            candidate = self._config.model_copy(update={"policy": value})
+            await self._store.save(candidate)
+            self._config.policy = value
+            self._policy_changed.set()
+
+    async def start_health_worker(
+        self, on_probe: Callable[[], Awaitable[object]] | None = None,
+    ) -> None:
+        if self._worker is None:
+            self._worker = asyncio.create_task(self._health_loop(on_probe), name="proxy-health")
 
     async def stop(self) -> None:
-        self._stopping.set()
         worker, self._worker = self._worker, None
         if worker is not None:
             worker.cancel()
@@ -261,7 +289,7 @@ class ProxyPool:
             if existing is not None:
                 return existing
             self._config.proxies.append(entry)
-        await self.save()
+            await self._store.save(self._config)
         return entry
 
     async def add_many(self, entries: list[ProxyEntry]) -> list[ProxyEntry]:
@@ -274,7 +302,7 @@ class ProxyPool:
                     continue
                 self._config.proxies.append(entry)
                 added.append(entry)
-        await self.save()
+            await self._store.save(self._config)
         return added
 
     async def update(self, proxy_id: str, **changes: Any) -> ProxyEntry:
@@ -300,14 +328,13 @@ class ProxyPool:
                 entry.last_error = None
                 entry.is_healthy = True
             self._config.proxies[self._config.proxies.index(current)] = entry
-            await self.save()
+            await self._store.save(self._config)
         return entry
 
     async def remove(self, proxy_id: str, *, force: bool = False) -> list[str]:
         """Delete a proxy. Returns the account ids that were unbound."""
-        entry = self.get(proxy_id)
-        del entry
         async with self._lock:
+            self.get(proxy_id)
             bound = [aid for aid, pid in self._config.bindings.items() if pid == proxy_id]
             if bound and not force:
                 raise ProxyConflict(
@@ -316,7 +343,7 @@ class ProxyPool:
             for account_id in bound:
                 self._config.bindings.pop(account_id, None)
             self._config.proxies = [p for p in self._config.proxies if p.id != proxy_id]
-        await self.save()
+            await self._store.save(self._config)
         return bound
 
     # --- bindings ------------------------------------------------------------
@@ -342,14 +369,18 @@ class ProxyPool:
             raise ProxyConflict("proxy requires an available, verified and exclusive exit IP")
         if self.bound_proxy_id(account_id) != entry.id:
             self._config.bindings[account_id] = entry.id
-            await self.save()
+            self._config.auto_pair_excluded.discard(account_id)
+            await self._store.save(self._config)
         return entry
 
-    async def unbind(self, account_id: str) -> str | None:
+    async def unbind(self, account_id: str, *, exclude_auto: bool = False) -> str | None:
         async with self._lock:
             removed = self._config.bindings.pop(account_id, None)
-        if removed is not None:
-            await self.save()
+            if exclude_auto and account_id not in self._config.auto_pair_excluded:
+                self._config.auto_pair_excluded.add(account_id)
+                await self._store.save(self._config)
+            elif removed is not None:
+                await self._store.save(self._config)
         return removed
 
     async def assign(self, account_id: str) -> ProxyEntry:
@@ -369,7 +400,7 @@ class ProxyPool:
     ) -> dict[str, str]:
         """Pair pending accounts only when the free routes form an exact match."""
         async with self._lock:
-            pending = [aid for aid in account_ids if aid not in self._config.bindings]
+            pending = [aid for aid in account_ids if self.auto_pair_eligible(aid)]
             free = {entry.id: entry for entry in self._free_candidates()}
             ordered = [free[pid] for pid in dict.fromkeys([*preferred, *free]) if pid in free]
             if self._strict:
@@ -384,8 +415,39 @@ class ProxyPool:
                 return {}
             pairs = {aid: entry.id for aid, entry in zip(pending, ordered, strict=True)}
             self._config.bindings.update(pairs)
-            await self.save()
+            await self._store.save(self._config)
             return pairs
+
+    async def pair_verified(self, account_ids: list[str]) -> dict[str, str]:
+        """Fill free routes in policy order and preserve existing bindings."""
+        async with self._lock:
+            bindings = self._config.bindings.copy()
+            occupied = set(bindings.values())
+            exits = {entry.exit_ip for entry in self._config.proxies if entry.id in occupied}
+            candidates = self._config.proxies
+            cutoff = _now() - max(600, self.policy.health_interval * 2)
+            pairs = {}
+            for account_id in dict.fromkeys(account_ids):
+                if account_id in bindings or account_id in self._config.auto_pair_excluded:
+                    continue
+                eligible = [entry for entry in candidates if entry.usable and entry.last_check_at >= cutoff
+                            and entry.exit_ip and entry.id not in occupied and entry.exit_ip not in exits]
+                if not eligible:
+                    break
+                entry = self._pick(eligible, ordered=candidates)
+                pairs[account_id] = entry.id
+                occupied.add(entry.id)
+                exits.add(entry.exit_ip)
+            if pairs:
+                bindings.update(pairs)
+                candidate = self._config.model_copy(update={"bindings": bindings})
+                await self._store.save(candidate)
+                self._config.bindings = bindings
+            return pairs
+
+    def auto_pair_eligible(self, account_id: str) -> bool:
+        return (account_id not in self._config.bindings
+                and account_id not in self._config.auto_pair_excluded)
 
     def resolve(self, account_id: str) -> ProxyEntry:
         """The proxy an account must use. Raises instead of returning ``None``."""
@@ -436,13 +498,19 @@ class ProxyPool:
             free.append(entry)
         return free
 
-    def _pick(self, candidates: list[ProxyEntry]) -> ProxyEntry:
-        if self._strategy == "random":
+    def _pick(self, candidates: list[ProxyEntry],
+              *, ordered: list[ProxyEntry] | None = None) -> ProxyEntry:
+        strategy = self.policy.strategy
+        if strategy == "random":
             return random.choice(candidates)
-        if self._strategy == "round_robin":
-            entry = candidates[self._rr_index % len(candidates)]
-            self._rr_index += 1
-            return entry
+        if strategy == "round_robin":
+            ring = candidates if ordered is None else ordered
+            available = {entry.id for entry in candidates}
+            for index in range(self._rr_index, self._rr_index + len(ring)):
+                entry = ring[index % len(ring)]
+                if entry.id in available:
+                    self._rr_index = index + 1
+                    return entry
         return min(candidates, key=lambda e: (e.priority, e.latency_ms or 1e9))
 
     # --- health --------------------------------------------------------------
@@ -466,7 +534,7 @@ class ProxyPool:
             entry.latency_ms = round((time.perf_counter() - started) * 1000, 1)
             if resp.status_code == 407:
                 self._mark_bad(entry, "proxy requires authentication")
-            elif resp.status_code >= 500:
+            elif not resp.is_success:
                 self._mark_bad(entry, f"health endpoint HTTP {resp.status_code}")
             else:
                 self._mark_ok(entry)
@@ -476,13 +544,15 @@ class ProxyPool:
         if probe_ip or self._strict:
             if entry.is_healthy:
                 observed = await self.probe_exit_ip(entry)
-                if observed is None and self._strict:
+                if observed is None:
                     self._mark_bad(entry, "exit IP could not be verified")
                 elif observed is not None:
                     if current.exit_ip is not None and observed != current.exit_ip:
                         entry.connection_revision = uuid.uuid4().hex
                     entry.exit_ip = observed
         async with self._lock:
+            if not any(item is current for item in self._config.proxies):
+                return current
             if current.connection_revision != revision or current.last_check_at > entry.last_check_at:
                 return current
             for field in ("is_healthy", "last_error", "last_check_at", "latency_ms",
@@ -494,7 +564,7 @@ class ProxyPool:
         try:
             async with self._client(entry) as client:
                 resp = await client.get(self._ip_echo_url)
-            if resp.status_code >= 400:
+            if not resp.is_success:
                 return None
             return parse_exit_ip(resp.text)
         except httpx.HTTPError:
@@ -509,7 +579,15 @@ class ProxyPool:
         entry.last_error = reason
 
     async def check(self, ids: list[str] | None = None, *, probe_ip: bool = False) -> dict[str, Any]:
-        targets = [self.get(pid) for pid in ids] if ids else list(self._config.proxies)
+        async with self._check_lock:
+            result = await self._check(ids, probe_ip=probe_ip)
+            if not ids:
+                self.last_sweep = {**result, "finished_at": _now()}
+            return result
+
+    async def _check(self, ids: list[str] | None, *, probe_ip: bool) -> dict[str, Any]:
+        targets = [self.get(pid) for pid in dict.fromkeys(ids)] if ids else list(self._config.proxies)
+        targets = [entry for entry in targets if entry.enabled]
         if not targets:
             return {"checked": 0, "healthy": 0}
         semaphore = asyncio.Semaphore(self._check_concurrency)
@@ -523,19 +601,23 @@ class ProxyPool:
         healthy = sum(1 for entry in targets if entry.is_healthy)
         return {"checked": len(targets), "healthy": healthy}
 
-    async def _health_loop(self) -> None:
-        while not self._stopping.is_set():
+    async def _health_loop(self, on_probe: Callable[[], Awaitable[object]] | None) -> None:
+        while True:
+            self._policy_changed.clear()
+            interval = self.policy.health_interval
             try:
-                await asyncio.wait_for(self._stopping.wait(), timeout=self._health_interval)
-                return
-            except asyncio.TimeoutError:
-                pass
-            try:
-                await self.check()
+                if interval > 0:
+                    await self.check(probe_ip=self.policy.auto_pair)
+                    if self.policy.auto_pair and on_probe is not None:
+                        await on_probe()
             except asyncio.CancelledError:
                 return
             except Exception:  # noqa: BLE001 - a broken cycle must not kill the worker
                 log.exception("proxy health sweep failed")
+            try:
+                await asyncio.wait_for(self._policy_changed.wait(), timeout=interval or None)
+            except asyncio.TimeoutError:
+                pass
 
     # --- views ---------------------------------------------------------------
     def public_pool(self) -> list[dict[str, Any]]:

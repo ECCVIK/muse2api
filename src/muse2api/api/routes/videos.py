@@ -5,7 +5,6 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Request
 
 from ...core.media import load_image_ref
-from ...core.models import resolve_model
 from ...drivers.base import InputImage, ProgressCallback, VideoRequest
 from ...errors import NotFound
 from ...services.container import Services
@@ -33,7 +32,7 @@ def _task_view(task: Task) -> dict[str, Any]:
 async def create_video(body: VideoCreateRequest, request: Request,
                        svc: Annotated[Services, Depends(get_services)]) -> dict[str, Any]:
     request.state.model = body.model  # logged even if it does not resolve
-    spec = resolve_model(body.model, "video")
+    spec = svc.models.resolve(body.model, "video")
     request.state.model = body.model or spec.id
     frame_ref = body.image or body.input_reference
     first_frame = InputImage(*(await load_image_ref(frame_ref))) if frame_ref else None

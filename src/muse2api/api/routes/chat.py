@@ -13,7 +13,6 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 
 from ...core.media import load_image_ref
-from ...core.models import resolve_model
 from ...core.prompt import FlatPrompt, flatten_messages, message_turns
 from ...core.tools import extract_tool_calls
 from ...drivers.base import ChatRequest, InputImage
@@ -36,13 +35,14 @@ def _sse(payload: dict[str, Any] | str) -> bytes:
 
 
 async def _build_chat_request(request: Request, body: ChatCompletionRequest,
-                              svc: Services, flat: FlatPrompt) -> tuple[ChatRequest, asyncio.Event]:
+                              svc: Services, flat: FlatPrompt,
+                              model_id: str) -> tuple[ChatRequest, asyncio.Event]:
     """Assemble the upstream ChatRequest from the flattened message payload."""
     images = [InputImage(*(await load_image_ref(ref))) for ref in flat.images]
     cancel = asyncio.Event()
     req = ChatRequest(
         prompt=flat.text,
-        model=resolve_model(body.model, "chat").id,
+        model=model_id,
         images=images,
         timeout=svc.settings.chat_timeout,
         first_token_timeout=svc.settings.first_token_timeout,
@@ -232,7 +232,7 @@ def _non_streaming(text: str, body: ChatCompletionRequest,
 async def chat_completions(body: ChatCompletionRequest, request: Request,
                            svc: Annotated[Services, Depends(get_services)]) -> dict[str, Any] | StreamingResponse:
     request.state.model = body.model  # logged even if it does not resolve
-    spec = resolve_model(body.model, "chat")
+    spec = svc.models.resolve(body.model, "chat")
     request.state.model = body.model or spec.id
     user_q = _last_user_query_from_body(body)
     tool_names = _available_tool_names(body)
@@ -243,7 +243,7 @@ async def chat_completions(body: ChatCompletionRequest, request: Request,
         message = "messages contain no text or images"
         raise InvalidRequest(message)
 
-    req, cancel = await _build_chat_request(request, body, svc, flat)
+    req, cancel = await _build_chat_request(request, body, svc, flat, spec.id)
     completion_id = "chatcmpl-" + uuid.uuid4().hex[:24]
     created = int(time.time())
     model_name = body.model or spec.id

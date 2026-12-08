@@ -11,7 +11,6 @@ from pydantic import ValidationError
 from starlette.datastructures import FormData, UploadFile
 
 from ...core.media import load_image_ref
-from ...core.models import resolve_model
 from ...drivers.base import ImageRequest, InputImage, MediaResult, ProgressCallback
 from ...errors import InvalidRequest, NotFound
 from ...services.container import Services
@@ -54,26 +53,28 @@ def _task_view(task: Task) -> dict[str, Any]:
 
 async def _generate(body: ImageGenerationRequest, refs: list[InputImage],
                     request: Request, svc: Services) -> dict[str, Any]:
-    request.state.model = body.model or resolve_model(body.model, "image").id
+    model = svc.models.resolve(body.model, "image").id
+    request.state.model = body.model or model
     if len(refs) > MAX_REFERENCE_IMAGES:
         message = f"at most {MAX_REFERENCE_IMAGES} reference images are supported"
         raise InvalidRequest(message)
     if body.async_:
-        return _submit(body, refs, request, svc)
-    return await _run(body, refs, public_base(request), svc)
+        return _submit(body, refs, request, svc, model)
+    if "response_format" not in body.model_fields_set:
+        body = body.model_copy(update={"response_format": svc.models.current.image_format})
+    return await _run(body, refs, public_base(request), svc, model)
 
 
 def _submit(body: ImageGenerationRequest, refs: list[InputImage], request: Request,
-            svc: Services) -> dict[str, Any]:
+            svc: Services, model: str) -> dict[str, Any]:
     """Run the generation as a background task; results are stored as media URLs."""
-    spec = resolve_model(body.model, "image")
     body = body.model_copy(update={"response_format": "url"})  # keep base64 out of tasks.json
     base = public_base(request)
 
     async def runner(_progress: ProgressCallback) -> dict[str, Any]:
-        return await _run(body, refs, base, svc)
+        return await _run(body, refs, base, svc, model)
 
-    meta: dict[str, Any] = {"model": spec.id, "prompt": body.prompt, "size": body.size,
+    meta: dict[str, Any] = {"model": model, "prompt": body.prompt, "size": body.size,
                              "n": body.n, "references": len(refs)}
     task = svc.tasks.submit("image", meta, runner)
     request.state.task_id = task.id
@@ -81,11 +82,10 @@ def _submit(body: ImageGenerationRequest, refs: list[InputImage], request: Reque
 
 
 async def _run(body: ImageGenerationRequest, refs: list[InputImage], base: str,
-               svc: Services) -> dict[str, Any]:
-    spec = resolve_model(body.model, "image")
+               svc: Services, model: str) -> dict[str, Any]:
     transparent = body.background == "transparent"
     prompt = f"{body.prompt.rstrip('. ')}. {_CUTOUT_HINT}" if transparent else body.prompt
-    req = ImageRequest(prompt=prompt, model=spec.id, size=body.size, n=body.n,
+    req = ImageRequest(prompt=prompt, model=model, size=body.size, n=body.n,
                        reference_images=refs, timeout=svc.settings.image_timeout)
     results = await svc.gateway.generate_image(req)
     if transparent:

@@ -25,7 +25,6 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict
 
 from ...core.media import load_image_ref
-from ...core.models import resolve_model
 from ...core.prompt import FlatPrompt, flatten_messages, message_turns
 from ...drivers.base import ChatRequest, InputImage
 from ...errors import InvalidRequest, Muse2APIError
@@ -220,14 +219,14 @@ class _ResponseIds:
 
 
 async def _build_response_chat(
-    body: ResponseRequest, request: Request, svc: Services, flat: FlatPrompt,
+    body: ResponseRequest, request: Request, svc: Services, flat: FlatPrompt, model_id: str,
 ) -> tuple[ChatRequest, asyncio.Event]:
     """Assemble the upstream ChatRequest plus a cancellation event."""
     images = [InputImage(*(await load_image_ref(ref))) for ref in flat.images]
     cancel = asyncio.Event()
     req = ChatRequest(
         prompt=flat.text,
-        model=resolve_model(body.model, "chat").id,
+        model=model_id,
         images=images,
         timeout=svc.settings.chat_timeout,
         first_token_timeout=svc.settings.first_token_timeout,
@@ -246,14 +245,14 @@ def _non_streaming_response(text: str, ids: _ResponseIds, flat: FlatPrompt) -> d
 async def create_response(body: ResponseRequest, request: Request,
                           svc: Annotated[Services, Depends(get_services)]) -> dict[str, Any] | StreamingResponse:
     request.state.model = body.model  # logged even if it does not resolve
-    spec = resolve_model(body.model, "chat")
+    spec = svc.models.resolve(body.model, "chat")
     request.state.model = body.model or spec.id
     flat = flatten_messages(_to_messages(body))
     if not flat.text and not flat.images:
         message = "input contains no text or images"
         raise InvalidRequest(message)
 
-    req, cancel = await _build_response_chat(body, request, svc, flat)
+    req, cancel = await _build_response_chat(body, request, svc, flat, spec.id)
     ids = _ResponseIds(
         resp_id="resp_" + uuid.uuid4().hex[:24],
         msg_id="msg_" + uuid.uuid4().hex[:24],

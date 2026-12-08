@@ -104,7 +104,9 @@ def create_app(settings: Settings | None = None, driver: MuseDriver | None = Non
         await services.proxies.load()
         await services.proxies.reconcile(services.pool.all())
         await services.logins.recover()
-        await services.proxies.start_health_worker()
+        await services.models.load()
+        if settings.proxy_pool_enabled:
+            await services.proxies.start_health_worker(services.pair_pending_proxies)
         await services.tasks.load()
         await services.credentials.load()
         await services.keys.load()
