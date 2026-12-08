@@ -11,18 +11,19 @@
   try { const t = localStorage.getItem("muse2api.theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch {}
 </script>
 <style>
+/* Console layout and status cues inspired by https://github.com/ZyphrZero/kiro.rs. */
 :root {
   color-scheme: light;
-  --bg: #f3f4f1; --panel: #ffffff; --panel-2: #eef0ec; --panel-3: #e5e8e3; --border: #dadfd7; --border-strong: #c3c9c0;
-  --text: #15191b; --muted: #5f676d; --faint: #8b9398;
+  --bg: #f4f8f7; --panel: #ffffff; --panel-2: #f0f5f4; --panel-3: #e6eeec; --border: #dce6e3; --border-strong: #c8d7d4;
+  --text: #182322; --muted: #52635f; --faint: #687973;
   --accent: #0b6b61; --accent-hover: #095a52; --accent-text: #ffffff; --accent-soft: #dcefeb;
   --ok: #1d7a45; --ok-bg: #e2f3e8; --warn: #9a5b00; --warn-bg: #fdf0d9; --warn-line: #e3a23b;
   --err: #b8322f; --err-bg: #fbe6e5; --info: #2b5f9e; --info-bg: #e3edf9;
   --bar: #0b6b61; --bar-err: #d0544f; --grid: #e6e9e4;
-  --side-bg: #11171a; --side-2: #192125; --side-border: #222c31; --side-text: #c8d1d5; --side-muted: #7a878e; --side-accent: #3fd1bd;
+  --side-bg: #eaf2f0; --side-2: #dcebe7; --side-border: #d6e4e0; --side-text: #273935; --side-muted: #52635f; --side-accent: #0b6b61;
   --shadow: 0 1px 2px rgba(17, 23, 26, .05);
   --shadow-lg: 0 18px 50px rgba(10, 14, 16, .28);
-  --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "Helvetica Neue", sans-serif;
+  --sans: "Inter", "Microsoft YaHei UI", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Mono", Menlo, Consolas, monospace;
 }
 @media (prefers-color-scheme: dark) {
@@ -34,7 +35,7 @@
     --ok: #4cc488; --ok-bg: #11291d; --warn: #f0b04f; --warn-bg: #2d2311; --warn-line: #c98a2a;
     --err: #f06b67; --err-bg: #311817; --info: #7fb0ec; --info-bg: #142337;
     --bar: #2fbfab; --bar-err: #f06b67; --grid: #20282c;
-    --side-bg: #090c0e; --side-2: #12181b; --side-border: #1b2226;
+    --side-bg: #101918; --side-2: #1a2b28; --side-border: #263530; --side-text: #d1dfdb; --side-muted: #a0b2ad; --side-accent: #48d1bd;
     --shadow: none;
     --shadow-lg: 0 18px 50px rgba(0, 0, 0, .6);
   }
@@ -47,7 +48,7 @@
   --ok: #4cc488; --ok-bg: #11291d; --warn: #f0b04f; --warn-bg: #2d2311; --warn-line: #c98a2a;
   --err: #f06b67; --err-bg: #311817; --info: #7fb0ec; --info-bg: #142337;
   --bar: #2fbfab; --bar-err: #f06b67; --grid: #20282c;
-  --side-bg: #090c0e; --side-2: #12181b; --side-border: #1b2226;
+  --side-bg: #101918; --side-2: #1a2b28; --side-border: #263530; --side-text: #d1dfdb; --side-muted: #a0b2ad; --side-accent: #48d1bd;
   --shadow: none;
   --shadow-lg: 0 18px 50px rgba(0, 0, 0, .6);
 }
@@ -55,6 +56,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 var(--sans); -webkit-font-smoothing: antialiased; }
 body { min-height: 100vh; }
+body.account-detail-open { overflow: hidden; }
 button, input, select, textarea { font: inherit; color: inherit; }
 [hidden] { display: none !important; }
 svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
@@ -70,15 +72,15 @@ svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
 .login-card .btn { justify-content: center; padding: 8px 12px; }
 
 /* ---------- shell ---------- */
-.app { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh; }
+.app { display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: 100vh; }
 .side { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; background: var(--side-bg); color: var(--side-text); border-right: 1px solid var(--side-border); z-index: 40; }
 .wordmark { display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-weight: 700; font-size: 15px; letter-spacing: -.02em; }
 .wordmark .glyph { width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; background: linear-gradient(140deg, #3fd1bd, #0b6b61); color: #04201c; font-size: 12px; font-weight: 800; letter-spacing: -.04em; }
 .wordmark small { display: block; font-weight: 500; font-size: 11px; color: var(--side-muted); letter-spacing: 0; }
 .login-card .wordmark small { color: var(--muted); }
-.side .wordmark { padding: 18px 18px 14px; color: #f1f5f6; }
+.side .wordmark { padding: 18px 16px 16px; color: var(--text); }
 .health { margin: 0 12px 10px; padding: 9px 10px; border-radius: 8px; background: var(--side-2); border: 1px solid var(--side-border); display: grid; grid-template-columns: auto 1fr; gap: 0 9px; align-items: center; font-size: 12.5px; }
-.health b { font-weight: 600; color: #eef3f4; }
+.health b { font-weight: 600; color: var(--text); }
 .health small { grid-column: 2; color: var(--side-muted); font-size: 11.5px; }
 .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--side-muted); position: relative; }
 .pulse.ok { background: #3ecf7f; } .pulse.warn { background: #f0b04f; } .pulse.err { background: #f06b67; }
@@ -87,25 +89,38 @@ svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
 .side nav { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; flex: 1; overflow-y: auto; }
 .side .navlabel { font-size: 10.5px; text-transform: uppercase; letter-spacing: .09em; color: var(--side-muted); padding: 8px 10px 6px; font-weight: 600; }
 .side nav a { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 7px; color: var(--side-text); text-decoration: none; position: relative; font-weight: 500; }
-.side nav a:hover { background: var(--side-2); color: #fff; }
-.side nav a[aria-current="page"] { background: var(--side-2); color: #fff; }
+.side nav a:hover { background: var(--side-2); color: var(--text); }
+.side nav a[aria-current="page"] { background: var(--side-2); color: var(--side-accent); font-weight: 650; }
 .side nav a[aria-current="page"]::before { content: ""; position: absolute; left: -10px; top: 7px; bottom: 7px; width: 3px; border-radius: 0 3px 3px 0; background: var(--side-accent); }
 .side nav a[aria-current="page"] svg { color: var(--side-accent); }
-.side nav .count { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--side-muted); background: rgba(255,255,255,.05); padding: 0 6px; border-radius: 9px; line-height: 18px; }
-.side nav .count.warn { color: #f0b04f; background: rgba(240,176,79,.12); }
+.side nav .count { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--side-muted); background: var(--panel); padding: 0 6px; border-radius: 9px; line-height: 18px; }
+.side nav .count:empty { display: none; }
+.side nav .count.warn { color: var(--warn); background: var(--warn-bg); }
 .side-foot { padding: 10px 12px 14px; border-top: 1px solid var(--side-border); display: flex; flex-direction: column; gap: 8px; }
 .themes { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--side-2); border: 1px solid var(--side-border); border-radius: 7px; padding: 2px; }
 .themes button { background: none; border: 0; color: var(--side-muted); padding: 4px 0; border-radius: 5px; cursor: pointer; display: grid; place-items: center; }
-.themes button[aria-pressed="true"] { background: rgba(255,255,255,.08); color: #fff; }
+.themes button[aria-pressed="true"] { background: var(--panel); color: var(--side-accent); }
 .side .logout { display: flex; align-items: center; gap: 9px; background: none; border: 0; color: var(--side-text); padding: 7px 10px; border-radius: 7px; cursor: pointer; text-align: left; }
-.side .logout:hover { background: var(--side-2); color: #fff; }
+.side .logout:hover { background: var(--side-2); color: var(--text); }
 .side :focus-visible { outline: 2px solid var(--side-accent); outline-offset: -2px; }
 
-.topbar { display: none; }
+.topbar { display: flex; align-items: center; gap: 10px; min-height: 53px; padding: 8px 24px; background: var(--panel); border-bottom: 1px solid var(--border); }
+.topbar .title { flex: 1; color: var(--muted); font-size: 13px; font-weight: 600; }
+.topbar .burger { display: none; }
+.collapse { background: none; border: 0; color: var(--side-text); cursor: pointer; border-radius: 7px; padding: 6px 8px; display: flex; align-items: center; gap: 9px; }
+.collapse:hover { background: var(--side-2); }
+.collapse .i { transition: transform .15s; }
+@media (min-width: 861px) {
+  .app.nav-collapsed { grid-template-columns: 64px minmax(0, 1fr); }
+  .nav-collapsed .side .wordmark { justify-content: center; padding-inline: 0; }
+  .nav-collapsed .side :is(.brand-text, .navlabel, .nav-text, .count, .themes, .health) { display: none; }
+  .nav-collapsed .side nav a, .nav-collapsed .side-foot button { justify-content: center; }
+  .nav-collapsed .collapse .i { transform: rotate(180deg); }
+}
 .scrim { display: none; }
 main { padding: 22px 28px 48px; max-width: 1360px; width: 100%; }
 .page-head { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
-.page-head h1 { margin: 0; font-size: 21px; letter-spacing: -.02em; font-weight: 680; }
+.page-head h1 { margin: 0; font-size: 25px; letter-spacing: -.02em; font-weight: 680; }
 .page-head .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
 .page-head .grow { flex: 1; min-width: 200px; }
 .page-head .tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -167,7 +182,7 @@ label.chk { display: inline-flex; gap: 6px; align-items: center; color: var(--mu
 .chart text { fill: var(--muted); font-size: 10px; font-family: var(--mono); }
 .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); flex-wrap: wrap; margin-top: 4px; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
-.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 10px; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .cardhead { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--border); font-weight: 650; font-size: 13px; }
 .cardhead .link { margin-left: auto; font-weight: 500; }
 .list { font-size: 13px; padding: 4px 0; }
@@ -214,7 +229,20 @@ tr.builtin td:first-child b { font-family: var(--mono); font-size: 12.5px; }
 .summary { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 .summary .badge { font-size: 12px; line-height: 24px; padding: 0 10px; border-radius: 12px; }
 .summary .badge b { font-family: var(--mono); }
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.summary button { border: 1px solid transparent; cursor: pointer; }
+.summary button[aria-pressed="true"], .summary button:hover { border-color: currentColor; }
+.account-table .name-cell { min-width: 160px; }
+.status-row > td:first-child { box-shadow: inset 3px 0 var(--rail, transparent); }
+.rail-ok { --rail: var(--ok); }
+.rail-warn { --rail: var(--warn-line); }
+.rail-info { --rail: var(--info); }
+.rail-err { --rail: var(--err); }
+.rail-mute { --rail: var(--border-strong); }
+.account-layer { position: fixed; inset: 0; z-index: 55; display: flex; justify-content: flex-end; background: rgb(8 18 17 / .35); }
+.account-detail { width: min(100%, 540px); height: 100%; overflow: auto; padding: 18px; background: var(--bg); box-shadow: var(--shadow-lg); }
+.detail-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
+.detail-head h2 { margin: 0; color: var(--text); font-size: 17px; letter-spacing: 0; }
+.detail-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .acc { display: flex; flex-direction: column; position: relative; overflow: hidden; }
 .acc::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--rail, var(--border)); }
 .acc.s-active { --rail: var(--ok); } .acc.s-cooling { --rail: var(--info); } .acc.s-invalid { --rail: var(--err); } .acc.s-disabled { --rail: var(--border-strong); }
@@ -265,8 +293,6 @@ tr.builtin td:first-child b { font-family: var(--mono); font-size: 12.5px; }
 .acc-env select { max-width: 100%; padding: 3px 7px; font-size: 12.5px; }
 .acc-env .addr { font-family: var(--mono); font-size: 12px; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .acc-env .badge { justify-self: start; }
-.login-dispatch { display: inline-flex; align-items: center; gap: 4px; }
-.login-dispatch select { padding: 2px 6px; font-size: 12.5px; }
 .shot { display: block; width: 100%; max-height: 66vh; object-fit: contain; background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; }
 .issues { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--muted); max-height: 200px; overflow: auto; }
 .issues li { margin: 2px 0; overflow-wrap: anywhere; }
@@ -301,15 +327,16 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
 /* ---------- narrow screens ---------- */
 @media (max-width: 860px) {
   .app { grid-template-columns: minmax(0, 1fr); }
-  .side { position: fixed; left: 0; top: 0; bottom: 0; width: 264px; max-width: 84vw; transform: translateX(-102%); transition: transform .2s ease; box-shadow: var(--shadow-lg); }
-  .app.drawer .side { transform: none; }
+  .side { position: fixed; left: 0; top: 0; bottom: 0; width: 264px; max-width: 84vw; transform: translateX(-102%); transition: transform .2s ease; }
+  .app.drawer .side { transform: none; box-shadow: var(--shadow-lg); }
   .app.drawer .scrim { display: block; position: fixed; inset: 0; background: rgba(8,12,14,.5); z-index: 35; }
-  .topbar { display: flex; position: sticky; top: 0; z-index: 30; align-items: center; gap: 10px; padding: 8px 12px; background: var(--side-bg); color: #eef3f4; border-bottom: 1px solid var(--side-border); }
+  .topbar { position: sticky; top: 0; z-index: 30; padding: 7px 12px; color: var(--text); }
   .topbar .burger { background: none; border: 0; color: inherit; width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center; cursor: pointer; }
   .topbar .burger:hover { background: var(--side-2); }
   .topbar .burger svg { width: 20px; height: 20px; }
   .topbar .title { font-weight: 650; flex: 1; }
   .topbar .pulse { margin-right: 6px; }
+  .collapse { display: none; }
   main { padding: 16px 16px 40px; }
   .page-head h1 { font-size: 19px; }
 }
@@ -319,7 +346,9 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
   .grid2 { grid-template-columns: minmax(0, 1fr); }
   .hide-sm { display: none; }
   .filters > select, .filters > input[type=text] { flex: 1 1 140px; }
-  .cards { grid-template-columns: minmax(0, 1fr); }
+  .filters > #acc-search { flex-basis: 100%; }
+  .account-detail { padding: 14px; }
+  .account-table .name-cell { min-width: 112px; }
   .page-head .tools { width: 100%; }
   .page-head .tools .btn.big { flex: 1; justify-content: center; }
   /* The keys table turns into stacked cards. */
@@ -349,6 +378,7 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
   <symbol id="i-requests" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13"/><circle cx="19" cy="12" r="1.2"/></symbol>
   <symbol id="i-logout" viewBox="0 0 24 24"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10"/></symbol>
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-collapse" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
   <symbol id="i-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v16a8 8 0 0 0 0-16Z" fill="currentColor"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></symbol>
@@ -365,7 +395,7 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
   <div class="login-card">
     <div class="wordmark"><span class="glyph">m2a</span><span>muse2api<small>管理控制台</small></span></div>
     <h1>登录</h1>
-    <p>请输入管理密钥。若未配置 <span class="mono">MUSE2API_ADMIN_KEY</span>，请使用服务器上 <span class="mono">data/api_key</span> 中的 API 密钥。登录后，密钥会保存在当前浏览器中。</p>
+    <p>使用管理密钥登录。密钥会保存在当前浏览器中。</p>
     <form id="login-form" autocomplete="on">
       <input type="text" name="username" value="admin" autocomplete="username" hidden>
       <label class="f">管理密钥<input type="password" id="login-key" autocomplete="current-password" required></label>
@@ -377,18 +407,19 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
 
 <div class="app" id="app" hidden>
   <aside class="side" id="side" aria-label="主导航">
-    <div class="wordmark"><span class="glyph" aria-hidden="true">m2a</span><span>muse2api<small id="version">控制台</small></span></div>
+    <div class="wordmark"><span class="glyph" aria-hidden="true">m2a</span><span class="brand-text">muse2api<small id="version">控制台</small></span></div>
     <div class="health" id="health" role="status" aria-live="polite">
       <span class="pulse" id="health-dot"></span><b id="health-text">检查中…</b><small id="health-sub">&nbsp;</small>
     </div>
     <nav>
-      <div class="navlabel">管理</div>
-      <a href="#overview" data-page="overview"><svg class="i"><use href="#i-overview"/></svg>运行总览</a>
-      <a href="#accounts" data-page="accounts"><svg class="i"><use href="#i-accounts"/></svg>账号池<span class="count" id="nav-accounts"></span></a>
-      <a href="#proxies" data-page="proxies"><svg class="i"><use href="#i-proxies"/></svg>代理池<span class="count" id="nav-proxies"></span></a>
-      <a href="#logins" data-page="logins"><svg class="i"><use href="#i-logins"/></svg>登录任务<span class="count" id="nav-logins"></span></a>
-      <a href="#keys" data-page="keys"><svg class="i"><use href="#i-keys"/></svg>API 密钥<span class="count" id="nav-keys"></span></a>
-      <a href="#requests" data-page="requests"><svg class="i"><use href="#i-requests"/></svg>请求日志</a>
+      <div class="navlabel">监控</div>
+      <a href="#overview" data-page="overview" aria-label="运行总览" title="运行总览"><svg class="i" aria-hidden="true"><use href="#i-overview"/></svg><span class="nav-text">运行总览</span></a>
+      <a href="#requests" data-page="requests" aria-label="请求日志" title="请求日志"><svg class="i" aria-hidden="true"><use href="#i-requests"/></svg><span class="nav-text">请求日志</span></a>
+      <div class="navlabel">资源管理</div>
+      <a href="#accounts" data-page="accounts" aria-label="账号池" title="账号池"><svg class="i" aria-hidden="true"><use href="#i-accounts"/></svg><span class="nav-text">账号池</span><span class="count" id="nav-accounts"></span></a>
+      <a href="#proxies" data-page="proxies" aria-label="代理池" title="代理池"><svg class="i" aria-hidden="true"><use href="#i-proxies"/></svg><span class="nav-text">代理池</span><span class="count" id="nav-proxies"></span></a>
+      <a href="#logins" data-page="logins" aria-label="登录任务" title="登录任务"><svg class="i" aria-hidden="true"><use href="#i-logins"/></svg><span class="nav-text">登录任务</span><span class="count" id="nav-logins"></span></a>
+      <a href="#keys" data-page="keys" aria-label="API 密钥" title="API 密钥"><svg class="i" aria-hidden="true"><use href="#i-keys"/></svg><span class="nav-text">API 密钥</span><span class="count" id="nav-keys"></span></a>
     </nav>
     <div class="side-foot">
       <div class="themes" role="group" aria-label="显示主题">
@@ -396,7 +427,8 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
         <button type="button" data-theme="light" title="浅色" aria-label="浅色"><svg class="i"><use href="#i-sun"/></svg></button>
         <button type="button" data-theme="dark" title="深色" aria-label="深色"><svg class="i"><use href="#i-moon"/></svg></button>
       </div>
-      <button type="button" class="logout" id="signout"><svg class="i"><use href="#i-logout"/></svg>退出登录</button>
+      <button type="button" class="collapse" id="nav-collapse" aria-expanded="true" aria-label="折叠导航" title="折叠导航"><svg class="i" aria-hidden="true"><use href="#i-collapse"/></svg><span class="nav-text">折叠导航</span></button>
+      <button type="button" class="logout" id="signout" aria-label="退出登录" title="退出登录"><svg class="i" aria-hidden="true"><use href="#i-logout"/></svg><span class="nav-text">退出登录</span></button>
     </div>
   </aside>
   <div class="scrim" id="scrim"></div>
@@ -439,16 +471,17 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
       <!-- accounts -->
       <section class="page" id="page-accounts" hidden>
         <div class="page-head">
-          <div class="grow"><h1>账号池</h1><div class="sub">管理 Muse 账号。额度耗尽的账号将在冷却结束后恢复调度。</div></div>
+          <div class="grow"><h1>账号池</h1><div class="sub">管理账号状态、代理绑定与浏览器授权。</div></div>
           <div class="tools">
             <button class="btn" id="acc-refresh" type="button"><svg class="i"><use href="#i-refresh"/></svg>刷新</button>
-            <button class="btn" id="acc-draft" type="button">新增待授权账号</button>
+            <button class="btn primary" id="acc-draft" type="button">新增待授权账号</button>
             <button class="btn" id="acc-ext-dl" type="button" title="下载导入 Muse 会话的 Chrome 扩展"><svg class="i" viewBox="0 0 24 24"><path d="M12 15l-4-4h3V4h2v7h3l-4 4z"/><path d="M5 18h14v2H5z"/></svg>下载扩展</button>
             <button class="btn" id="acc-bulk-toggle" type="button" title="一次导入多个账号的 Cookie">批量导入</button>
           </div>
         </div>
         <div class="summary" id="acc-summary"></div>
         <div class="filters">
+          <input id="acc-search" type="text" maxlength="120" aria-label="搜索账号" placeholder="搜索账号名称、ID 或代理">
           <label for="acc-state">账号状态</label>
           <select id="acc-state">
             <option value="">全部状态</option>
@@ -459,7 +492,15 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
             <option value="disabled">已停用</option>
           </select>
         </div>
-        <div class="cards" id="accounts"></div>
+        <div class="panel tablewrap" id="accounts" tabindex="0" aria-label="账号列表">
+          <table class="account-table">
+            <thead><tr>
+              <th>账号</th><th>状态</th><th class="hide-sm">代理</th><th class="hide-sm">登录</th>
+              <th class="num hide-sm">成功 / 失败</th><th class="hide-sm">最近使用</th><th>操作</th>
+            </tr></thead>
+            <tbody id="acc-body"></tbody>
+          </table>
+        </div>
         <div class="bulk-import panel pad" id="bulk-import" hidden>
           <h2 style="margin-top:0">批量导入 Cookie</h2>
           <p style="font-size:13px;color:var(--muted);margin:0 0 10px">每行粘贴一个账号的 Cookie。可以使用 <span class="mono">名称 | hatch_sess=...; hatch_gw=...;</span> 格式，也可以直接粘贴 Cookie。提交接口为 <span class="mono">/admin/accounts/import</span>。</p>
@@ -608,6 +649,16 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
   </div>
 </div>
 
+<div class="account-layer" id="account-layer" hidden>
+  <aside class="account-detail" id="account-detail" role="dialog" aria-modal="true" aria-labelledby="account-detail-title">
+    <div class="detail-head">
+      <h2 id="account-detail-title">账号详情</h2>
+      <button type="button" class="btn sm" id="account-detail-close">关闭</button>
+    </div>
+    <div id="account-detail-body"></div>
+  </aside>
+</div>
+
 <div class="overlay" id="overlay" hidden>
   <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <h3 id="modal-title"></h3>
@@ -631,6 +682,9 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
     proxies: [], proxyStats: {}, proxiesAt: 0,
     logins: [], loginsAt: 0, credentials: [],
     loginTimer: null, loginBusy: false,
+    accountDetail: "",
+    loginAccount: "",
+    filteredLogins: null,
   };
 
   // ---- helpers ----
@@ -775,6 +829,20 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
   for (const b of $$(".themes button")) b.addEventListener("click", () => applyTheme(b.dataset.theme));
   applyTheme(store.get("muse2api.theme") || "auto");
 
+  function setNavCollapsed(collapsed) {
+    $("#app").classList.toggle("nav-collapsed", collapsed);
+    const button = $("#nav-collapse");
+    const label = collapsed ? "展开导航" : "折叠导航";
+    button.setAttribute("aria-expanded", String(!collapsed));
+    button.setAttribute("aria-label", label);
+    button.title = label;
+    $(".nav-text", button).textContent = label;
+    store.set("muse2api.navCollapsed", collapsed ? "1" : "");
+  }
+  $("#nav-collapse").addEventListener("click", () =>
+    setNavCollapsed(!$("#app").classList.contains("nav-collapsed")));
+  setNavCollapsed(store.get("muse2api.navCollapsed") === "1");
+
   // ---- modal (in-page; never window.confirm/alert) ----
   // Each action: {label, value, cls, primary, collect(), check(value) -> error string}.
   function modal({title, body, actions, wide}) {
@@ -806,7 +874,7 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
         close(v);
       };
       const onKey = (e) => {
-        if (e.key === "Escape" && cancellable) { e.preventDefault(); close(null); }
+        if (e.key === "Escape" && cancellable) { e.preventDefault(); e.stopPropagation(); close(null); }
         else if (e.key === "Enter" && e.target.tagName === "INPUT" && e.target.type !== "checkbox") {
           const primary = actions.find((a) => a.primary);
           if (primary) { e.preventDefault(); fire(primary); }
@@ -843,6 +911,7 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
 
   // ---- login ----
   function showLogin(message) {
+    closeAccountDetail({focus: false, updateUrl: false});
     $("#app").hidden = true;
     $("#login").hidden = false;
     $("#login-err").hidden = !message;
@@ -990,14 +1059,11 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
     return `<select data-act="bind-proxy" aria-label="绑定代理" title="为该账号选择独占出口代理">${opts.join("")}</select>`;
   }
   function envSection(a) {
-    const bound = state.proxies.find((p) => p.id === a.proxy_id);
-    // The select already reads 未绑定 when nothing is bound; only show an address when bound.
     return `<div class="acc-env">
       <span class="lbl">代理</span>
-      <span class="grow">${bound
-        ? `<span class="addr" title="${esc(bound.name || bound.url)}">${esc(bound.url)}</span>`
-        : ""}${proxySelect(a)}</span>
+      <span class="grow">${proxySelect(a)}</span>
       <span class="lbl">登录环境</span>${loginEnvBadge(a)}
+      ${a.ant_profile_id ? `<span class="lbl">浏览器 Profile</span><span class="addr" title="${esc(a.ant_profile_id)}">${esc(a.ant_profile_id)}</span>` : ""}
     </div>`;
   }
 
@@ -1039,7 +1105,6 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
         <button class="btn sm" type="button" data-act="replace-session">更新会话</button>
         ${state.capabilities.renew_session && !awaitingSession ? `<button class="btn sm" type="button" data-act="renew">续期</button>` : ""}
         <button class="btn sm" type="button" data-act="reset" ${awaitingSession || (s.key === "active" && !a.last_error) ? "disabled" : ""} title="清除冷却和错误，将账号设为可用">重置</button>
-        <button class="btn sm ghost" type="button" data-act="requests">请求日志</button>
         <button class="btn sm ghost" type="button" data-act="quota" ${awaitingSession ? "disabled" : ""} title="通过浏览器驱动读取最新额度">额度</button>
         <button class="btn sm" type="button" data-act="login">打开登录窗口</button>
         <button class="btn sm" type="button" data-act="screenshot"${shot ? ` data-task="${esc(shot.id)}"` : " disabled"} title="查看该账号最近一次登录截图">截图</button>
@@ -1052,29 +1117,133 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
   function renderAccounts() {
     const t = now(), counts = {active: 0, pending: 0, cooling: 0, invalid: 0, disabled: 0};
     for (const a of state.accounts) counts[accState(a, t).key] += 1;
-    const chip = (k, label, badge) => counts[k] ? `<span class="badge ${badge}">${label} <b>${counts[k]}</b></span>` : "";
+    const filter = $("#acc-state").value;
+    const chip = (k, label, badge) => counts[k] ? `<button type="button" class="badge ${badge}"
+      data-filter="${k}" aria-pressed="${filter === k}">${label} <b>${counts[k]}</b></button>` : "";
     $("#acc-summary").innerHTML = state.accounts.length ? [
       chip("active", "可用", "b-ok"), chip("pending", "待授权", "b-warn"), chip("cooling", "冷却中", "b-info"),
       chip("invalid", "会话失效", "b-err"), chip("disabled", "已停用", "b-mute"),
     ].join("") : "";
     // Problems first, then by label.
-    const filter = $("#acc-state").value;
-    const list = state.accounts.filter((a) => !filter || accState(a, t).key === filter);
+    const query = $("#acc-search").value.trim().toLocaleLowerCase();
+    const addresses = new Map(state.proxies.map((p) => [p.id, p]));
+    const list = state.accounts.filter((a) => {
+      if (filter && accState(a, t).key !== filter) return false;
+      const proxy = addresses.get(a.proxy_id);
+      return [a.label, a.id, proxy?.name, proxy?.url].some((v) =>
+        String(v || "").toLocaleLowerCase().includes(query));
+    });
     list.sort((a, b) => (accountOrder[accState(a, t).key] - accountOrder[accState(b, t).key])
       || (a.label || a.id).localeCompare(b.label || b.id));
-    const empty = state.accounts.length ? "没有符合筛选条件的账号。" : "账号池为空。请先导入已授权会话。";
-    $("#accounts").innerHTML = list.map(accountCard).join("")
-      || `<div class="panel empty">${empty}</div>`;
+    const empty = state.accounts.length ? "没有符合筛选条件的账号。" : "账号池为空。可以新增待授权账号或导入已授权会话。";
+    $("#acc-body").innerHTML = list.map((a) => {
+      const s = accState(a, t);
+      const proxy = addresses.get(a.proxy_id);
+      const proxyLabel = proxy ? (proxy.name || proxy.url) : a.proxy_id || "未绑定";
+      return `<tr class="status-row ${s.badge.replace("b-", "rail-")}">
+        <td class="trunc name-cell"><b title="${esc(a.label || a.id)}">${esc(a.label || a.id)}</b>
+          <div class="sub mono hide-sm">${esc(a.id)}</div></td>
+        <td><span class="badge ${s.badge}">${esc(s.label)}</span></td>
+        <td class="hide-sm trunc">${esc(proxyLabel)}${proxy?.exit_ip ? `<div class="sub mono">${esc(proxy.exit_ip)}</div>` : ""}</td>
+        <td class="hide-sm">${loginEnvBadge(a)}</td>
+        <td class="num hide-sm">${fmtNum(a.success_count)} / ${fmtNum(a.fail_count)}</td>
+        <td class="hide-sm" data-ago="${esc(a.last_used_at || 0)}">${esc(ago(a.last_used_at))}</td>
+        <td><button type="button" class="btn sm" data-open-account="${esc(a.id)}"
+          aria-haspopup="dialog" aria-label="管理 ${esc(a.label || a.id)}">管理</button></td>
+      </tr>`;
+    }).join("") || `<tr><td colspan="7" class="empty">${empty}</td></tr>`;
+    if (state.accountDetail) renderAccountDetail();
   }
-  async function loadAccountsPage() {
-    await loadAccounts();
-    // Proxy labels and screenshot availability are needed by each card.
-    await Promise.all([quiet(ensureProxies), quiet(ensureLogins)]);
+
+  function renderAccountDetail() {
+    const account = state.accounts.find((a) => a.id === state.accountDetail);
+    if (!account) { closeAccountDetail(); return; }
+    const layer = $("#account-layer");
+    const active = document.activeElement;
+    const action = $("#account-detail-body").contains(active) && active.dataset.act;
+    const opening = layer.hidden;
+    $("#account-detail-body").innerHTML = accountCard(account) + `
+      <div class="detail-links">
+        <button class="btn sm" type="button" id="account-open-logins">查看登录任务</button>
+        <button class="btn sm" type="button" id="account-open-requests">查看请求日志</button>
+      </div>`;
+    layer.hidden = false;
+    $("#app").inert = true;
+    document.body.classList.add("account-detail-open");
+    if (opening) $("#account-detail-close").focus();
+    else if (action) {
+      const control = $$("#account-detail-body [data-act]").find((el) => el.dataset.act === action);
+      if (control && !control.disabled) control.focus();
+      else $("#account-detail-close").focus();
+    }
+  }
+
+  function closeAccountDetail({focus = true, updateUrl = true} = {}) {
+    const id = state.accountDetail;
+    state.accountDetail = "";
+    $("#account-layer").hidden = true;
+    $("#account-detail-body").replaceChildren();
+    $("#app").inert = false;
+    document.body.classList.remove("account-detail-open");
+    if (updateUrl && state.page === "accounts") syncAccountHash();
+    if (focus && id) {
+      const opener = $$("#acc-body [data-open-account]").find((el) => el.dataset.openAccount === id);
+      (opener || $("#acc-search")).focus();
+    }
+  }
+
+  function syncAccountHash() {
+    const params = new URLSearchParams();
+    const query = $("#acc-search").value.trim();
+    if (query) params.set("q", query);
+    if ($("#acc-state").value) params.set("status", $("#acc-state").value);
+    if (state.accountDetail) params.set("id", state.accountDetail);
+    replaceHash("accounts", params);
+  }
+
+  function filterAccounts() {
+    syncAccountHash();
     renderAccounts();
   }
-  $("#acc-state").addEventListener("change", renderAccounts);
 
-  $("#accounts").addEventListener("change", (e) => {
+  async function loadAccountsPage() {
+    await loadAccounts();
+    await Promise.all([quiet(ensureProxies), quiet(ensureLogins)]);
+    if (state.page === "accounts") renderAccounts();
+  }
+  $("#acc-state").addEventListener("change", filterAccounts);
+  $("#acc-search").addEventListener("input", filterAccounts);
+  $("#acc-summary").addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-filter]");
+    if (!button) return;
+    const select = $("#acc-state");
+    select.value = select.value === button.dataset.filter ? "" : button.dataset.filter;
+    filterAccounts();
+    $$("#acc-summary button").find((el) => el.dataset.filter === button.dataset.filter)?.focus();
+  });
+  $("#acc-body").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-open-account]");
+    if (!button) return;
+    state.accountDetail = button.dataset.openAccount;
+    syncAccountHash();
+    renderAccountDetail();
+  });
+  $("#account-detail-close").addEventListener("click", () => closeAccountDetail());
+  $("#account-layer").addEventListener("click", (event) => {
+    if (event.target === $("#account-layer")) closeAccountDetail();
+  });
+  $("#account-detail").addEventListener("keydown", (event) => {
+    if (state.modalOpen) return;
+    if (event.key === "Escape" && !event.defaultPrevented) closeAccountDetail();
+    if (event.key !== "Tab") return;
+    const stops = $$("#account-detail button, #account-detail select, #account-detail input")
+      .filter((el) => !el.disabled && el.getClientRects().length);
+    const first = stops[0], last = stops.at(-1);
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+    if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+  });
+
+  $("#account-detail-body").addEventListener("change", (e) => {
     const sel = e.target.closest("select[data-act=bind-proxy]");
     if (sel) {
       const id = sel.closest("[data-id]").dataset.id;
@@ -1100,7 +1269,13 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
       await loadAccountsPage();
     });
   });
-  $("#accounts").addEventListener("click", (e) => {
+  $("#account-detail-body").addEventListener("click", (e) => {
+    const link = e.target.closest("#account-open-logins, #account-open-requests");
+    if (link) {
+      const account = state.accountDetail;
+      closeAccountDetail({focus: false});
+      return go(link.id === "account-open-logins" ? "logins" : "requests", {account});
+    }
     const btn = e.target.closest("button[data-act]");
     if (!btn) return;
     const id = btn.closest("[data-id]").dataset.id;
@@ -1121,7 +1296,6 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
     if (act === "screenshot") {
       return guarded(() => openScreenshot(btn.dataset.task, a ? (a.label || a.id) : id));
     }
-    if (act === "requests") return go("requests", {account: id});
     if (act === "replace-session") {
       return guarded(async () => {
         const cookies = await modal({
@@ -1287,7 +1461,8 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
       const bound = ids.length
         ? ids.map((id) => `<span class="badge plain b-mute" title="${esc(id)}">${esc(accountLabel(id))}</span>`).join(" ")
         : `<span class="muted">未绑定</span>`;
-      return `<tr data-id="${esc(p.id)}">
+      const tone = !p.enabled ? "mute" : !p.last_check_at ? "warn" : p.is_healthy ? "ok" : "err";
+      return `<tr class="status-row rail-${tone}" data-id="${esc(p.id)}">
         <td><b>${esc(p.name || p.id)}</b><div class="sub mono">${esc(p.id)}</div></td>
         <td class="mono" title="${esc(p.url)}">${esc(p.url)}</td>
         <td><span class="badge plain b-info">${esc(p.protocol)}</span></td>
@@ -1516,27 +1691,40 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
   const LOGIN_MODE = {manual: "交互授权"};
 
   async function refreshLogins(render = true) {
-    const res = await api("/admin/logins?limit=50");
-    state.logins = res.data || [];
-    state.loginsAt = now();
-    if (render) renderLogins();
-    return state.logins;
+    const account = render && state.page === "logins" ? state.loginAccount : "";
+    const params = new URLSearchParams({limit: "50"});
+    if (account) params.set("account_id", account);
+    const res = await api(`/admin/logins?${params}`);
+    const rows = res.data || [];
+    if (!account) {
+      state.logins = rows;
+      state.loginsAt = now();
+    } else if (state.loginAccount === account) {
+      state.filteredLogins = {account, rows};
+    }
+    if (render && state.page === "logins" && state.loginAccount === account) renderLogins();
+    return rows;
   }
   async function ensureLogins(maxAge = 12) {
     if (state.loginsAt && now() - state.loginsAt < maxAge) return state.logins;
     return refreshLogins(false);
   }
   function fillLoginAccounts() {
-    const sel = $("#lg-account"), val = sel.value;
+    const sel = $("#lg-account"), val = state.loginAccount;
     sel.innerHTML = `<option value="">全部账号</option>`
       + state.accounts.map((a) => `<option value="${esc(a.id)}">${esc(a.label || a.id)}</option>`).join("");
-    sel.value = state.accounts.some((a) => a.id === val) ? val : "";
+    if (val && !state.accounts.some((a) => a.id === val)) {
+      sel.add(new Option(val, val));
+    }
+    sel.value = val;
   }
 
   let lastLoginRows = [];
   function renderLogins() {
     const t = now();
-    const rows = state.logins || [];
+    const account = state.loginAccount;
+    const filtered = state.filteredLogins?.account === account ? state.filteredLogins.rows : null;
+    const rows = account ? filtered || [] : state.logins;
     const count = (s) => rows.filter((r) => r.state === s).length;
     const live = count("queued") + count("running");
     $("#lg-tiles").innerHTML = [
@@ -1547,15 +1735,16 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
     ].join("");
     $("#nav-logins").textContent = live ? String(live) : "";
     $("#nav-logins").classList.toggle("warn", count("failed") > 0);
-    const filter = $("#lg-account").value;
-    const list = rows.filter((r) => !filter || r.account_id === filter);
-    lastLoginRows = list;
-    $("#lg-body").innerHTML = list.map((r, i) => {
+    lastLoginRows = rows;
+    const empty = account ? (filtered ? "该账号暂无登录任务。" : "正在读取该账号的登录任务…")
+      : "暂无登录任务。请在账号池为账号派发登录。";
+    $("#lg-body").innerHTML = rows.map((r, i) => {
       const started = r.started_at || r.created_at;
       const ended = r.finished_at || t;
       const finished = ["done", "failed", "cancelled"].includes(r.state);
       const id = r.id || "";
-      return `<tr class="click" data-i="${i}" tabindex="0" title="查看任务详情">
+      const tone = (LOGIN_TASK_STATE[r.state] || ["b-mute"])[0].replace("b-", "rail-");
+      return `<tr class="click status-row ${tone}" data-i="${i}" tabindex="0" title="查看任务详情">
         <td class="mono" title="${esc(id)}">${esc(id.length > 16 ? `${id.slice(0, 16)}…` : id)}</td>
         <td>${esc(accountLabel(r.account_id))}</td>
         <td>${esc(LOGIN_MODE[r.mode] || r.mode)}</td>
@@ -1569,7 +1758,7 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
           <button class="btn sm" type="button" data-act="shot" ${r.has_screenshot ? "" : "disabled"}>截图</button>
         </div></td>
       </tr>`;
-    }).join("") || `<tr><td colspan="9" class="empty">暂无登录任务。请在账号池为账号派发登录。</td></tr>`;
+    }).join("") || `<tr><td colspan="9" class="empty">${empty}</td></tr>`;
   }
 
   function loginTaskBadge(r) {
@@ -1614,14 +1803,20 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
 
   async function loadLoginsPage() {
     // Account labels and the filter need the pool even when landing here directly.
-    await Promise.all([refreshLogins(false), quiet(loadAccounts), quiet(loadCredentials)]);
+    await Promise.all([refreshLogins(), quiet(loadAccounts), quiet(loadCredentials)]);
+    if (state.page !== "logins") return;
     fillLoginAccounts();
     renderLogins();
     renderCredentials();
   }
 
   $("#lg-refresh").addEventListener("click", () => guarded(loadLoginsPage));
-  $("#lg-account").addEventListener("change", renderLogins);
+  $("#lg-account").addEventListener("change", (event) => {
+    state.loginAccount = event.target.value;
+    replaceHash("logins", new URLSearchParams(state.loginAccount ? {account: state.loginAccount} : {}));
+    renderLogins();
+    guarded(refreshLogins);
+  });
   $("#lg-live").addEventListener("change", () => {
     if ($("#lg-live").checked) startLoginPoll(); else stopLoginPoll();
   });
@@ -1643,7 +1838,7 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
     });
   });
   $("#lg-body").addEventListener("keydown", (e) => {
-    if (e.key !== "Enter") return;
+    if (e.key !== "Enter" || !e.target.matches("tr[data-i]")) return;
     const tr = e.target.closest("tr[data-i]");
     if (!tr) return;
     const r = lastLoginRows[Number(tr.dataset.i)];
@@ -1971,7 +2166,7 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
     if ($("#f-polls").checked) p.set("hide_polls", "true");
     const res = await api(`/admin/requests?${p}`);
     lastRows = res.data;
-    $("#req-body").innerHTML = res.data.map((r, i) => `<tr class="click" data-i="${i}" tabindex="0">
+    $("#req-body").innerHTML = res.data.map((r, i) => `<tr class="click status-row rail-${r.status_code >= 500 || r.task_status === "failed" ? "err" : r.status_code >= 400 ? "warn" : "ok"}" data-i="${i}" tabindex="0">
         <td class="mono" title="${esc(fullTime(r.ts))}">${esc(clock(r.ts))}</td>
         <td class="mono">${esc(r.method)}</td>
         <td class="mono trunc" title="${esc(r.path)}">${esc(r.path)}${r.stream ? ` <span class="badge plain b-mute">流式</span>` : ""}${r.poll ? ` <span class="badge plain b-mute">轮询</span>` : ""}</td>
@@ -2027,8 +2222,13 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
   const loaders = {overview: loadOverview, accounts: loadAccountsPage, proxies: loadProxiesPage,
                    logins: loadLoginsPage, keys: loadKeys, requests: loadRequests};
   function parseHash() {
-    const [page, query] = location.hash.replace(/^#/, "").split("?");
-    return {page: loaders[page] ? page : "", params: new URLSearchParams(query || "")};
+    const [page, query] = location.hash.replace(/^#\/?/, "").split("?");
+    return {page: Object.hasOwn(loaders, page) ? page : "", params: new URLSearchParams(query || "")};
+  }
+  function replaceHash(page, params) {
+    const q = params.toString();
+    const hash = `#${page}${q ? `?${q}` : ""}`;
+    if (location.hash !== hash) history.replaceState(null, "", hash);
   }
   function go(page, params) {
     const q = params ? new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString() : "";
@@ -2040,15 +2240,25 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
     const p = new URLSearchParams();
     if ($("#f-key").value) p.set("key", $("#f-key").value);
     if ($("#f-account").value) p.set("account", $("#f-account").value);
-    const hash = `#requests${p.toString() ? `?${p}` : ""}`;
-    if (location.hash !== hash) history.replaceState(null, "", hash);
+    replaceHash("requests", p);
   }
   function route() {
+    if (!getKey()) return;
     let {page, params} = parseHash();
     if (!page) page = store.get("muse2api.page") || "overview";
-    if (!loaders[page]) page = "overview";
+    if (!Object.hasOwn(loaders, page)) page = "overview";
+    closeAccountDetail({focus: false, updateUrl: false});
     state.page = page;
-    if (page === "requests" && (params.has("key") || params.has("account"))) {
+    if (page === "accounts") {
+      $("#acc-search").value = (params.get("q") || "").slice(0, 120);
+      $("#acc-state").value = params.get("status") || "";
+      state.accountDetail = params.get("id") || "";
+    }
+    if (page === "logins") {
+      state.loginAccount = params.get("account") || "";
+      fillLoginAccounts();
+    }
+    if (page === "requests") {
       state.pendingKey = params.get("key") || "";
       state.pendingAccount = params.get("account") || "";
       $("#f-key").value = ""; $("#f-account").value = "";
@@ -2064,19 +2274,27 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
     store.set("muse2api.page", page);
     setDrawer(false);
     // The login panel polls every 3s, but only while it is the visible section.
-    setLoginPoll(page === "logins");
+    setLoginPoll(page === "logins" && $("#lg-live").checked);
     guarded(loaders[page]);
   }
   window.addEventListener("hashchange", route);
 
   // ---- drawer (narrow screens) ----
+  const narrowScreen = matchMedia("(max-width: 860px)");
   function setDrawer(open) {
+    open = open && narrowScreen.matches;
     $("#app").classList.toggle("drawer", open);
+    $("#side").inert = narrowScreen.matches && !open;
     $("#burger").setAttribute("aria-expanded", String(open));
     if (open) $(".side nav a[aria-current]")?.focus();
   }
+  narrowScreen.addEventListener("change", () => setDrawer(false));
+  setDrawer(false);
   $("#burger").addEventListener("click", () => setDrawer(!$("#app").classList.contains("drawer")));
   $("#scrim").addEventListener("click", () => setDrawer(false));
+  $(".side nav").addEventListener("click", (event) => {
+    if (event.target.closest("a[data-page]")) setDrawer(false);
+  });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !state.modalOpen && $("#app").classList.contains("drawer")) { setDrawer(false); $("#burger").focus(); }
   });
@@ -2098,7 +2316,7 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
       el.textContent = ago(ts);
     }
     // A cooldown just ran out: refresh so the account shows as active again.
-    if (expired && t > refetchAt && !state.modalOpen) {
+    if (expired && t > refetchAt && !state.modalOpen && !state.accountDetail) {
       refetchAt = t + 10;
       if (state.page === "accounts") guarded(loadAccountsPage);
       else if (state.page === "overview") guarded(loadOverview);
@@ -2107,7 +2325,7 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
 
   // ---- refresh loop ----
   function tick(n) {
-    if (document.hidden || state.modalOpen) return;
+    if (document.hidden || state.modalOpen || state.accountDetail) return;
     const p = state.page;
     if (p === "requests" && $("#f-live").checked) guarded(loadRequests);
     else if (p === "accounts" && n % 2 === 0) guarded(loadAccountsPage);
