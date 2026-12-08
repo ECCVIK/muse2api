@@ -191,22 +191,36 @@ class LoginService:
     def all(self) -> list[LoginTask]:
         return sorted(self._tasks.values(), key=lambda t: t.created_at, reverse=True)
 
+    @property
+    def ant_configured(self) -> bool:
+        return self.settings.driver == "browser" and self.settings.browser_backend == "ant"
+
+    def proxy_blocker(self, account_id: str) -> str | None:
+        try:
+            self._login_proxy(account_id)
+        except ProxyUnavailable as exc:
+            return exc.reason or "unhealthy"
+        return None
+
+    def _login_proxy(self, account_id: str) -> ProxyEntry:
+        if not self.settings.proxy_pool_enabled:
+            raise ProxyUnavailable("login requires an enabled proxy pool", reason="pool_disabled")
+        return self.proxies.resolve(account_id)
+
     async def dispatch(self, account_id: str, *, mode: str = "manual") -> LoginTask:
         account = self.accounts.get(account_id)
         if account is None:
             raise NotFound("account not found")
-        if self.settings.browser_backend != "ant":
-            raise InvalidRequest("login tasks require the Ant Browser backend",
+        if not self.ant_configured:
+            raise InvalidRequest("login tasks require the browser driver and Ant Browser backend",
                                  code="login_requires_ant")
         if mode != "manual":
             raise InvalidRequest("complete authorization in the account's browser",
                                  code="interactive_login_required")
-        if not self.settings.proxy_pool_enabled:
-            raise ProxyUnavailable("login requires an enabled proxy pool")
         async with self._lock:
             if self._stopping or account_id in self._active:
                 raise AccountConflict("the account cannot start another login task")
-            route = self.proxies.resolve(account_id).route
+            route = self._login_proxy(account_id).route
             task = LoginTask(id=f"login_{uuid.uuid4().hex[:12]}", account_id=account_id, mode=mode)
             async with self.accounts.maintain(account.id) as stored:
                 stored.login_state = QUEUED

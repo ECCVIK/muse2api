@@ -243,6 +243,8 @@ tr.builtin td:first-child b { font-family: var(--mono); font-size: 12.5px; }
 .detail-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
 .detail-head h2 { margin: 0; color: var(--text); font-size: 17px; letter-spacing: 0; }
 .detail-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.login-prerequisites { margin: 0 14px 10px 16px; padding: 9px 10px; }
+.login-prerequisites ul { margin: 4px 0 0; padding-inline-start: 18px; }
 .settings-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
 .settings-tabs a { text-decoration: none; color: var(--text); }
 .settings-tabs a[aria-current] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
@@ -796,17 +798,30 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
   }
   // Backend messages for these codes are English; show the operator a Chinese sentence.
   const API_MESSAGES = new Map([
-    ["login_requires_ant", "登录任务需要 Ant Browser 后端（MUSE2API_BROWSER_BACKEND=ant）。"],
+    ["login_requires_ant", "请在部署环境设置 MUSE2API_DRIVER=browser 和 MUSE2API_BROWSER_BACKEND=ant。"],
     ["interactive_login_required", "请在账号专属浏览器中完成登录。"],
     ["proxy_unavailable", "该账号没有可用的出口代理，请先在代理池绑定健康代理。"],
     ["proxy_pool_exhausted", "代理池没有空闲的健康代理，请先添加或检测代理。"],
     ["proxy_conflict", "代理仍被账号绑定、已停用或名额已满，请先解绑或调整上限。"],
     ["proxy_not_found", "代理不存在，可能已被删除。"],
   ]);
+  const LOGIN_PROXY_MESSAGES = {
+    pool_disabled: "代理池已停用。请启用代理池后再绑定代理。",
+    unbound: "账号尚未绑定代理。",
+    missing: "绑定的代理已不存在，请重新绑定。",
+    disabled: "绑定的代理已停用，请启用或重新绑定。",
+    authentication: "代理拒绝了鉴权，请检查代理账号和密码。",
+    unhealthy: "绑定的代理未通过健康检查。",
+    exit_unverified: "未能验证绑定代理的出口 IP。",
+    exit_conflict: "此代理或出口 IP 已被另一个账号占用，请绑定独占代理。",
+  };
   function errorText(data, status) {
     const err = data && typeof data.error === "object" ? data.error : null;
     const detail = data && data.detail !== undefined ? data.detail : null;
     const code = (err && err.code) || (detail && detail.code) || "";
+    if (code === "proxy_unavailable" && Object.hasOwn(LOGIN_PROXY_MESSAGES, err?.reason)) {
+      return LOGIN_PROXY_MESSAGES[err.reason];
+    }
     const friendly = code && (API_MESSAGES.get(code) || accountErrors.get(code));
     if (friendly) return friendly;
     if (err && err.message) return err.message;
@@ -977,6 +992,7 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
     try { [st, acc] = await Promise.all([api("/admin/status"), api("/admin/accounts")]); }
     catch (e) { if (!(e instanceof AuthError)) updateHealth(null, true); throw e; }
     state.capabilities = st.capabilities || {};
+    state.loginStatus = st.login;
     state.accounts = acc.data || [];
     state.pool = st.accounts || {};
     $("#version").textContent = `v${st.version} · ${(st.driver && st.driver.driver) || ""}`;
@@ -1098,6 +1114,20 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
     const name = a.label || a.id;
     const guidance = accountErrors.get(a.last_error) || (a.last_error ? "请查看请求日志。" : "");
     const shot = state.logins.find((x) => x.account_id === a.id && x.has_screenshot);
+    const login = state.loginStatus;
+    const blockers = [];
+    if (login?.ant_configured === false) {
+      blockers.push('请部署 Ant Browser，并设置 <code>MUSE2API_DRIVER=browser</code> 和 <code>MUSE2API_BROWSER_BACKEND=ant</code>。<a class="link" href="#settings?s=session" data-open-login-settings>查看当前配置</a>');
+    } else if (login?.ant_reachable === false) {
+      blockers.push("Ant Browser 当前不可达。请检查 Launch API 地址和鉴权。");
+    }
+    const proxyBlocker = a.login_proxy_blocker || (!a.proxy_id ? "unbound" : "");
+    if (Object.hasOwn(LOGIN_PROXY_MESSAGES, proxyBlocker)) {
+      const checkable = ["authentication", "unhealthy", "exit_unverified", "exit_conflict"].includes(proxyBlocker);
+      blockers.push(`${esc(LOGIN_PROXY_MESSAGES[proxyBlocker])}
+        ${checkable && a.proxy_id ? '<button class="btn sm" type="button" data-act="recheck-proxy">重新检测代理</button>' : ""}
+        <a class="link" href="#proxies" data-open-login-settings>前往代理池</a>`);
+    }
     return `<article class="panel acc s-${s.key}" data-id="${esc(a.id)}">
       <div class="acc-top">
         <div class="grow">
@@ -1125,12 +1155,15 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
         ${a.meta.vm_state_after ? `<span>${esc(a.meta.vm_state_after)}</span>` : ""}
       </div>` : ""}
       ${guidance ? `<div class="reason">${esc(guidance)}</div>` : ""}
+      ${blockers.length ? `<div class="warnbox login-prerequisites" id="login-prerequisites">
+        <b>打开登录窗口前</b><ul>${blockers.map((item) => `<li>${item}</li>`).join("")}</ul>
+      </div>` : ""}
       <div class="acc-actions">
         <button class="btn sm" type="button" data-act="replace-session">更新会话</button>
         ${state.capabilities.renew_session && !awaitingSession ? `<button class="btn sm" type="button" data-act="renew">续期</button>` : ""}
         <button class="btn sm" type="button" data-act="reset" ${awaitingSession || (s.key === "active" && !a.last_error) ? "disabled" : ""} title="清除冷却和错误，将账号设为可用">重置</button>
         <button class="btn sm ghost" type="button" data-act="quota" ${awaitingSession ? "disabled" : ""} title="通过浏览器驱动读取最新额度">额度</button>
-        <button class="btn sm" type="button" data-act="login">打开登录窗口</button>
+        <button class="btn sm" type="button" data-act="login"${blockers.length ? ' disabled aria-describedby="login-prerequisites"' : ""}>打开登录窗口</button>
         <button class="btn sm" type="button" data-act="screenshot"${shot ? ` data-task="${esc(shot.id)}"` : " disabled"} title="查看该账号最近一次登录截图">截图</button>
         <span class="spacer"></span>
         <button class="btn sm danger" type="button" data-act="delete">删除</button>
@@ -1260,7 +1293,7 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
     if (state.modalOpen) return;
     if (event.key === "Escape" && !event.defaultPrevented) closeAccountDetail();
     if (event.key !== "Tab") return;
-    const stops = $$("#account-detail button, #account-detail select, #account-detail input")
+    const stops = $$("#account-detail button, #account-detail select, #account-detail input, #account-detail a[href]")
       .filter((el) => !el.disabled && el.getClientRects().length);
     const first = stops[0], last = stops.at(-1);
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
@@ -1294,6 +1327,10 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
     });
   });
   $("#account-detail-body").addEventListener("click", (e) => {
+    if (e.target.closest("[data-open-login-settings]")) {
+      closeAccountDetail({focus: false});
+      return;
+    }
     const link = e.target.closest("#account-open-logins, #account-open-requests");
     if (link) {
       const account = state.accountDetail;
@@ -1305,15 +1342,31 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
     const id = btn.closest("[data-id]").dataset.id;
     const a = state.accounts.find((x) => x.id === id);
     const act = btn.dataset.act;
+    if (act === "recheck-proxy") {
+      return guarded(async () => {
+        btn.disabled = true;
+        try {
+          await api("/admin/proxies/check", {method: "POST", body: {ids: [a.proxy_id], probe_ip: true}});
+          await refreshProxies();
+          await loadAccountsPage();
+          const current = state.accounts.find((item) => item.id === id);
+          if (current && !current.login_proxy_blocker) toast("代理检测通过");
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    }
     if (act === "login") {
       return guarded(async () => {
         btn.disabled = true;
         try {
           const res = await api(`/admin/accounts/${encodeURIComponent(id)}/login`, {method: "POST", body: {mode: "manual"}});
           toast(`登录任务已派发：${res.task.id}`);
+          closeAccountDetail({focus: false});
+          go("logins", {account: id});
         } finally {
           btn.disabled = false;
-          await quiet(loadAccountsPage);
+          if (state.page === "accounts") await quiet(loadAccountsPage);
         }
       });
     }
@@ -2194,7 +2247,12 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-si
     return `<div class="panel pad settings-form">
       <h2>当前部署配置</h2>
       <dl class="kv">${rows.map(([label, value]) => `<dt>${esc(label)}</dt><dd>${esc(value)}</dd>`).join("")}</dl>
-      <p>此处显示当前实例的会话保活与浏览器参数。</p>
+      ${session.driver !== "browser" || session.browser_backend !== "ant" ? `
+        <div class="warnbox">登录窗口需要在服务器部署 Ant Browser，并设置以下环境变量。配置后重新启动服务。</div>
+        <pre class="usage-hint">MUSE2API_DRIVER=browser
+MUSE2API_BROWSER_BACKEND=ant
+MUSE2API_ANT_API_URL=http://127.0.0.1:19876</pre>
+        <p>此地址适用于网关与 Ant 共享网络命名空间。容器部署还需要访问各实例的独立 DevTools 端口。</p>` : ""}
     </div>`;
   }
 

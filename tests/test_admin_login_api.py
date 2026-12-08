@@ -41,6 +41,21 @@ def test_login_unknown_account_is_404(client: TestClient, admin: dict[str, str])
     assert response.status_code == 404
 
 
+def test_mock_driver_exposes_login_requirements(client: TestClient, admin: dict[str, str]):
+    client.app.state.services.settings.browser_backend = "ant"
+    account = client.post("/admin/accounts/drafts", headers=admin,
+                          json={"label": "Needs browser"}).json()["account"]
+
+    status = client.get("/admin/status", headers=admin).json()
+    assert status["login"] == {
+        "ant_configured": False, "ant_reachable": False, "proxy_pool_enabled": True,
+    }
+    entry = client.get("/admin/accounts", headers=admin).json()["data"][0]
+    assert entry["proxy_id"] is None and entry["login_proxy_blocker"] == "unbound"
+    response = client.post(f"/admin/accounts/{account['id']}/login", headers=admin, json={})
+    assert response.json()["error"]["code"] == "login_requires_ant"
+
+
 def test_login_mode_is_validated(client: TestClient, admin: dict[str, str]):
     account = _create_account(client, admin)
     response = client.post(f"/admin/accounts/{account['id']}/login", headers=admin,

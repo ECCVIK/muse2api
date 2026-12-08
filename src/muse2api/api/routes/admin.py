@@ -156,18 +156,26 @@ def _get(svc: Services, account_id: str) -> Account:
 
 @router.get("/status")
 async def status(svc: Annotated[Services, Depends(get_services)]) -> dict[str, Any]:
+    driver = await svc.driver.health()
     return {
         "version": __version__,
-        "driver": await svc.driver.health(),
+        "driver": driver,
         "capabilities": svc.driver.capabilities.__dict__,
         "accounts": svc.pool.stats(),
+        "login": {
+            "ant_configured": svc.logins.ant_configured,
+            "ant_reachable": svc.logins.ant_configured and driver.get("ok") is True,
+            "proxy_pool_enabled": svc.settings.proxy_pool_enabled,
+        },
     }
 
 
 @router.get("/accounts")
 async def list_accounts(svc: Annotated[Services, Depends(get_services)]) -> dict[str, Any]:
     bindings = svc.proxies.public_bindings()
-    return {"data": [{**a.public(), "proxy_id": bindings.get(a.id)} for a in svc.pool.all()]}
+    return {"data": [{**a.public(), "proxy_id": bindings.get(a.id),
+                      "login_proxy_blocker": svc.logins.proxy_blocker(a.id)}
+                     for a in svc.pool.all()]}
 
 
 @router.post("/accounts")

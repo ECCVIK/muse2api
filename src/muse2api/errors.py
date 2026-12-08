@@ -120,6 +120,16 @@ class ProxyUnavailable(Muse2APIError):
     error_type = "server_error"
     code = "proxy_unavailable"
 
+    def __init__(self, message: str, *, reason: str | None = None) -> None:
+        super().__init__(message)
+        self.reason = reason
+
+    def to_body(self) -> dict[str, Any]:
+        body = super().to_body()
+        if self.reason:
+            body["error"]["reason"] = self.reason
+        return body
+
 
 class ProxyPoolExhausted(Muse2APIError):
     """Every proxy is unhealthy or already bound to the maximum number of accounts."""

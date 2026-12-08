@@ -453,18 +453,26 @@ class ProxyPool:
         """The proxy an account must use. Raises instead of returning ``None``."""
         proxy_id = self.bound_proxy_id(account_id)
         if not proxy_id:
-            raise ProxyUnavailable(f"account {account_id} has no proxy bound")
+            raise ProxyUnavailable(f"account {account_id} has no proxy bound", reason="unbound")
         try:
             entry = self.get(proxy_id)
         except ProxyNotFound as exc:
-            raise ProxyUnavailable(f"account {account_id} points at a missing proxy") from exc
+            raise ProxyUnavailable(f"account {account_id} points at a missing proxy",
+                                   reason="missing") from exc
         if not entry.enabled:
-            raise ProxyUnavailable(f"proxy {entry.name or entry.id} is disabled")
+            raise ProxyUnavailable(f"proxy {entry.name or entry.id} is disabled", reason="disabled")
         if not entry.is_healthy:
-            reason = entry.last_error or "health check failed"
-            raise ProxyUnavailable(f"proxy {entry.name or entry.id} is unhealthy: {reason}")
-        if self._strict and (not entry.exit_ip or self._exit_conflicts(entry, account_id)):
-            raise ProxyUnavailable("proxy requires an available, verified and exclusive exit IP")
+            issue = {
+                "proxy requires authentication": "authentication",
+                "exit IP could not be verified": "exit_unverified",
+            }.get(entry.last_error or "", "unhealthy")
+            message = entry.last_error or "health check failed"
+            raise ProxyUnavailable(f"proxy {entry.name or entry.id} is unhealthy: {message}",
+                                   reason=issue)
+        if self._strict and not entry.exit_ip:
+            raise ProxyUnavailable("proxy exit IP could not be verified", reason="exit_unverified")
+        if self._strict and self._exit_conflicts(entry, account_id):
+            raise ProxyUnavailable("proxy or exit IP belongs to another account", reason="exit_conflict")
         return entry
 
     def _exit_conflicts(self, entry: ProxyEntry, account_id: str | None = None) -> bool:
@@ -539,7 +547,10 @@ class ProxyPool:
             else:
                 self._mark_ok(entry)
         except httpx.HTTPError as exc:
-            self._mark_bad(entry, type(exc).__name__)
+            reason = ("proxy requires authentication"
+                      if isinstance(exc, httpx.ProxyError) and str(exc).startswith("407")
+                      else type(exc).__name__)
+            self._mark_bad(entry, reason)
         entry.last_check_at = _now()
         if probe_ip or self._strict:
             if entry.is_healthy:

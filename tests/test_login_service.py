@@ -217,3 +217,40 @@ async def test_unbound_and_credential_mode_cannot_enter_queue(service):
     with pytest.raises(ProxyUnavailable):
         await svc.dispatch("acc_a")
     assert svc.all() == []
+
+
+async def test_bound_proxy_auth_failure_can_be_rechecked_then_dispatched(service, monkeypatch):
+    svc, page, backend = service
+    proxy_id = svc.proxies.bound_proxy_id("acc_a")
+    authentication_fails = True
+    seen = []
+
+    def fake_client(entry):
+        def respond(request):
+            seen.append(entry.id)
+            if authentication_fails:
+                raise httpx.ProxyError("407 Proxy Authentication Required", request=request)
+            if request.url == httpx.URL(svc.proxies._ip_echo_url):
+                return httpx.Response(200, json={"ip": "203.0.113.7"})
+            return httpx.Response(204)
+
+        return httpx.AsyncClient(transport=httpx.MockTransport(respond), trust_env=False)
+
+    monkeypatch.setattr(svc.proxies, "_client", fake_client)
+    await svc.proxies.check([proxy_id], probe_ip=True)
+    assert svc.proxy_blocker("acc_a") == "authentication"
+    with pytest.raises(ProxyUnavailable) as blocked:
+        await svc.dispatch("acc_a")
+    assert blocked.value.to_body()["error"]["reason"] == "authentication"
+    assert svc.all() == []
+
+    authentication_fails = False
+    assert await svc.proxies.check([proxy_id], probe_ip=True) == {"checked": 1, "healthy": 1}
+    assert svc.proxy_blocker("acc_a") is None
+    assert svc.proxies.bound_proxy_id("acc_a") == proxy_id
+    task = await svc.dispatch("acc_a")
+    await asyncio.wait_for(page.opened.wait(), timeout=2)
+    assert task.state == AWAITING_HUMAN and task.public()["has_screenshot"]
+    await svc.cancel(task.id)
+    assert backend.releases == [backend.engine]
+    assert seen == [proxy_id] * 3
